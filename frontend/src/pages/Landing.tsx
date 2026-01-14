@@ -2,8 +2,123 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ArrowRight, Calendar, Mail, Images, Mic, Shield, Zap, Users, CheckCircle, MessageSquare, Menu } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Calendar, Mail, Images, Mic, Shield, Zap, Users, CheckCircle, MessageSquare, Menu, FileText } from "lucide-react";
+import { useState, useEffect } from "react";
+
+// Composant Orbit pour afficher les services tournant autour d'Aura
+const OrbitalServices = () => {
+  const [rotation, setRotation] = useState(0);
+
+  // Animation de rotation
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setRotation(prev => (prev + 0.15) % 360);
+    }, 50);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Services en orbite avec des logos personnalisés
+  const services = [
+    { name: "Gmail", logo: "/gmail.png", angle: 0 },
+    { name: "Calendar", logo: "/calendar.png", angle: 72 },
+    { name: "Notion", logo: "/notion.png", angle: 144 },
+    { name: "Drive", logo: "/drive.png", angle: 216 },
+    { name: "M365", logo: "/m365.png", angle: 288 },
+  ];
+
+  return (
+    <div className="relative w-full max-w-4xl mx-auto flex items-center justify-center mt-40 mb-32">
+      {/* Cercles d'orbite */}
+      <div className="absolute w-full h-full rounded-full border border-border/30 opacity-30"></div>
+      <div className="absolute w-[85%] h-[85%] rounded-full border border-border/20 opacity-20"></div>
+      <div className="absolute w-[70%] h-[70%] rounded-full border border-border/10 opacity-10"></div>
+      
+      {/* Aura au centre - ENCORE PLUS GRAND */}
+      <div className="relative z-30 flex flex-col items-center">
+        <div className="w-64 h-64 bg-gradient-primary rounded-full flex items-center justify-center shadow-glow mb-6">
+          <div className="w-60 h-60 overflow-hidden rounded-full flex items-center justify-center">
+            <img src="/logo.png" alt="Aura Logo" className="w-full h-full object-contain" />
+          </div>
+        </div>
+        
+        {/* Texte sous le logo d'Aura */}
+        <div className="bg-background/80 backdrop-blur-sm rounded-2xl p-4 border border-border/30 max-w-xs shadow-lg">
+          <p className="text-center text-foreground text-base font-medium">
+            "Summarize my emails and schedule a meeting for next Tuesday"
+          </p>
+        </div>
+      </div>
+      
+      {/* Services en orbite - ENCORE PLUS GRANDS */}
+      {services.map((service, index) => {
+        // Calcule la position sur l'orbite
+        const orbitAngle = rotation + service.angle;
+        const radian = (orbitAngle * Math.PI) / 180;
+        const orbitSize = 260; // Rayon de l'orbite en pixels - agrandi davantage
+        const x = Math.cos(radian) * orbitSize;
+        const y = Math.sin(radian) * orbitSize;
+        
+        // Calcule la profondeur pour l'effet 3D
+        const scale = Math.sin(radian) * 0.15 + 0.85;
+        const zIndex = Math.sin(radian) > 0 ? 15 : 5;
+        const opacity = Math.sin(radian) * 0.2 + 0.8;
+        
+        return (
+          <div 
+            key={index}
+            className="absolute z-10 transition-all duration-300"
+            style={{
+              transform: `translate(${x}px, ${y}px) scale(${scale})`,
+              opacity: opacity,
+              zIndex: zIndex
+            }}
+          >
+            <div className="flex flex-col items-center">
+              <div className="w-32 h-32 bg-background/80 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-md border border-border/30 overflow-hidden">
+                <img 
+                  src={service.logo} 
+                  alt={`${service.name} Logo`} 
+                  className="w-24 h-24 object-contain"
+                />
+              </div>
+              <span className="text-sm font-medium text-center block mt-2 text-muted-foreground bg-background/50 rounded-md px-3 py-1">
+                {service.name}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+      
+      {/* Traînées lumineuses */}
+      {services.map((service, index) => {
+        // Position de départ sur l'orbite
+        const startAngle = rotation + service.angle;
+        const startRadian = (startAngle * Math.PI) / 180;
+        const orbitSize = 260; // Même rayon que pour les services - agrandi
+        const startX = Math.cos(startRadian) * orbitSize;
+        const startY = Math.sin(startRadian) * orbitSize;
+        
+        return (
+          <div 
+            key={`trail-${index}`} 
+            className="absolute w-full h-full pointer-events-none"
+            style={{ zIndex: 3 }}
+          >
+            <div 
+              className="absolute w-8 h-2 bg-gradient-to-r from-transparent to-primary/40 rounded-full blur-sm"
+              style={{ 
+                top: `calc(50% + ${startY}px - 4px)`, 
+                left: `calc(50% + ${startX}px - 20px)`,
+                transform: `rotate(${startAngle}deg)`,
+                opacity: Math.sin(startRadian) > 0 ? 0.7 : 0.3,
+              }}
+            ></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const Landing = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -16,8 +131,8 @@ const Landing = () => {
           <div className="flex justify-between items-center h-16">
             {/* Logo */}
             <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-gradient-primary rounded-full flex items-center justify-center">
-                <Mic className="w-4 h-4 text-white" />
+              <div className="w-8 h-8 overflow-hidden rounded-full flex items-center justify-center">
+                <img src="/logo.png" alt="Aura Logo" className="w-full h-full object-contain" />
               </div>
               <span className="font-bold text-xl text-foreground">Aura</span>
             </div>
@@ -96,6 +211,7 @@ const Landing = () => {
           )}
         </div>
       </nav>
+
       {/* Hero Section */}
       <section className="pt-20 pb-16 px-4 text-center max-w-6xl mx-auto">
         <div className="animate-fade-in">
@@ -105,11 +221,7 @@ const Landing = () => {
           </Badge>
           
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-foreground mb-6 leading-tight">
-            Your Digital Life,{" "}
-            <span className="bg-gradient-to-r from-primary via-accent to-primary-hover bg-clip-text text-transparent">
-              Harmonized
-            </span>{" "}
-            by Aura
+            Your <span className="bg-gradient-to-r from-primary via-accent to-primary-hover bg-clip-text text-transparent">Voice-Powered</span> Digital Assistant
           </h1>
           
           <p className="text-xl md:text-2xl text-muted-foreground mb-8 max-w-3xl mx-auto leading-relaxed">
@@ -130,52 +242,8 @@ const Landing = () => {
             </Link>
           </div>
           
-          {/* Hero Visual */}
-          <div className="relative max-w-4xl mx-auto">
-            <div className="bg-gradient-to-br from-card via-card to-accent/10 rounded-3xl p-8 shadow-custom-lg border border-border/50">
-              <div className="flex items-center justify-center space-x-8 mb-8">
-                <div className="flex flex-col items-center space-y-2">
-                  <div className="w-16 h-16 bg-gradient-to-br from-red-400 to-red-600 rounded-2xl flex items-center justify-center shadow-md">
-                    <Mail className="w-8 h-8 text-white" />
-                  </div>
-                  <span className="text-sm font-medium text-muted-foreground">Gmail</span>
-                </div>
-                
-                <div className="flex flex-col items-center space-y-2">
-                  <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-blue-600 rounded-2xl flex items-center justify-center shadow-md">
-                    <Calendar className="w-8 h-8 text-white" />
-                  </div>
-                  <span className="text-sm font-medium text-muted-foreground">Calendar</span>
-                </div>
-                
-                <div className="w-20 h-20 bg-gradient-primary rounded-full flex items-center justify-center shadow-glow">
-                  <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-                    <Mic className="w-6 h-6 text-white" />
-                  </div>
-                </div>
-                
-                <div className="flex flex-col items-center space-y-2">
-                  <div className="w-16 h-16 bg-gradient-to-br from-green-400 to-green-600 rounded-2xl flex items-center justify-center shadow-md">
-                    <Images className="w-8 h-8 text-white" />
-                  </div>
-                  <span className="text-sm font-medium text-muted-foreground">Photos</span>
-                </div>
-                
-                <div className="flex flex-col items-center space-y-2">
-                  <div className="w-16 h-16 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-md">
-                    <MessageSquare className="w-8 h-8 text-white" />
-                  </div>
-                  <span className="text-sm font-medium text-muted-foreground">Chat</span>
-                </div>
-              </div>
-              
-              <div className="bg-gradient-secondary rounded-2xl p-6 border border-border/30">
-                <p className="text-center text-foreground font-medium">
-                  "Summarize my emails and schedule a meeting for next Tuesday"
-                </p>
-              </div>
-            </div>
-          </div>
+          {/* Nouveau composant orbital */}
+          <OrbitalServices />
         </div>
       </section>
 
@@ -224,7 +292,7 @@ const Landing = () => {
       </section>
 
       {/* Key Integrations Section */}
-      <section className="py-16 px-4">
+      <section className="py-16 px-4" id="integrations">
         <div className="max-w-6xl mx-auto text-center">
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
             Seamless Integrations
@@ -233,34 +301,34 @@ const Landing = () => {
             Connect your favorite services securely and let Aura work across all of them.
           </p>
           
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-8">            
             <div className="text-center space-y-4">
-              <div className="w-24 h-24 bg-gradient-to-br from-red-400 to-red-600 rounded-3xl flex items-center justify-center mx-auto shadow-lg">
-                <Mail className="w-12 h-12 text-white" />
+              <div className="w-28 h-28 bg-background/80 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto shadow-lg overflow-hidden border border-border/30">
+                <img src="/google.png" alt="Google Calendar Logo" className="w-20 h-20 object-contain" />
               </div>
-              <h3 className="text-2xl font-semibold">Gmail</h3>
-              <p className="text-muted-foreground">
-                Smart email management, drafting assistance, and intelligent filtering for your inbox.
-              </p>
-            </div>
-            
-            <div className="text-center space-y-4">
-              <div className="w-24 h-24 bg-gradient-to-br from-blue-400 to-blue-600 rounded-3xl flex items-center justify-center mx-auto shadow-lg">
-                <Calendar className="w-12 h-12 text-white" />
-              </div>
-              <h3 className="text-2xl font-semibold">Google Calendar</h3>
+              <h3 className="text-2xl font-semibold">Google Workspace</h3>
               <p className="text-muted-foreground">
                 Effortless scheduling, meeting coordination, and calendar optimization with voice commands.
               </p>
             </div>
             
             <div className="text-center space-y-4">
-              <div className="w-24 h-24 bg-gradient-to-br from-green-400 to-green-600 rounded-3xl flex items-center justify-center mx-auto shadow-lg">
-                <Images className="w-12 h-12 text-white" />
+              <div className="w-28 h-28 bg-background/80 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto shadow-lg overflow-hidden border border-border/30">
+                <img src="/notion.png" alt="Notion Logo" className="w-20 h-20 object-contain" />
               </div>
-              <h3 className="text-2xl font-semibold">Google Photos</h3>
+              <h3 className="text-2xl font-semibold">Notion Workspace</h3>
               <p className="text-muted-foreground">
-                Intelligent photo search, automatic organization, and memory creation from your collection.
+                Organize knowledge, tasks, and projects with voice-powered search and content creation.
+              </p>
+            </div>
+            
+            <div className="text-center space-y-4">
+              <div className="w-28 h-28 bg-background/80 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto shadow-lg overflow-hidden border border-border/30">
+                <img src="/m365.png" alt="Microsoft 365 Logo" className="w-20 h-20 object-contain" />
+              </div>
+              <h3 className="text-2xl font-semibold">Microsoft 365</h3>
+              <p className="text-muted-foreground">
+                Seamless integration with Outlook, Teams, and other Microsoft productivity tools.
               </p>
             </div>
           </div>
