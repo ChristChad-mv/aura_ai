@@ -167,7 +167,7 @@ class ADKService:
         Handle agent-to-client communication.
         
         Processes events from the agent and sends them to the client via WebSocket.
-        Supports both text and audio streaming.
+        Sends both text and audio as JSON with Base64 encoding for audio.
         
         Args:
             websocket (WebSocket): The WebSocket connection to the client
@@ -200,7 +200,7 @@ class ADKService:
                 }
                 await websocket.send_text(json.dumps(message))
 
-            # Send audio content as Base64 encoded data
+            # Send audio content as Base64 encoded JSON
             is_audio = (
                 part.inline_data
                 and part.inline_data.mime_type
@@ -223,7 +223,7 @@ class ADKService:
         Handle client-to-agent communication.
         
         Receives messages from the client and forwards them to the agent.
-        Supports both text and audio input.
+        Supports text and Base64 audio in JSON format.
         
         Args:
             websocket (WebSocket): The WebSocket connection to the client
@@ -231,7 +231,7 @@ class ADKService:
         """
         while True:
             try:
-                # Receive and parse client message
+                # Receive and parse JSON message
                 message_json = await websocket.receive_text()
                 message = json.loads(message_json)
                 mime_type = message["mime_type"]
@@ -245,20 +245,18 @@ class ADKService:
                         parts=[types.Part.from_text(text=data)]
                     )
                     live_request_queue.send_content(content=content)
-                    
-                # Process audio messages
+                
+                # Process audio messages (Base64 encoded)
                 elif mime_type == "audio/pcm":
                     decoded_data = base64.b64decode(data)
-                    # Send audio data for real-time processing
                     live_request_queue.send_realtime(
                         types.Blob(data=decoded_data, mime_type=mime_type)
                     )
-                    
                 else:
-                    raise ValueError(f"Unsupported MIME type: {mime_type}")
-                    
+                    print(f"Unknown MIME type: {mime_type}")
+                     
             except Exception as e:
-                # Break the loop on client disconnect or errors
+                print(f"Error in client_to_agent_messaging: {e}")
                 break
 
     async def get_session_history(self, session_id: str):
