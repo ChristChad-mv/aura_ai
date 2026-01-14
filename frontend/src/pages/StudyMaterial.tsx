@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLibrary, LibraryFile } from "@/hooks/useLibrary";
 import { useToast } from "@/hooks/use-toast";
+import { PDFViewer } from "@/components/pdf/PDFViewer";
 
 interface Message {
   id: string;
@@ -84,7 +85,7 @@ const StudyMaterialContent = () => {
   const [loadingFile, setLoadingFile] = useState(true);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = 61;
+  const [totalPages, setTotalPages] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [chatInput, setChatInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
@@ -123,9 +124,14 @@ const StudyMaterialContent = () => {
 
         setFileData(file);
 
-        // Use gcs_url directly if available
+        // Use proxy for GCS URLs to handle CORS
+        // Note: GCS signed URLs are already URL-encoded, so we pass them as-is
         if (file.gcs_url) {
-          setPdfUrl(file.gcs_url);
+          // Extract just the base URL without any existing query parameters
+          const gcsUrl = file.gcs_url;
+          // Pass the URL directly without additional encoding since it's already signed and encoded
+          const proxyUrl = `${import.meta.env.VITE_API_URL}/proxy/pdf?url=${gcsUrl}`;
+          setPdfUrl(proxyUrl);
         } else {
           toast({
             title: "Error",
@@ -271,6 +277,22 @@ const StudyMaterialContent = () => {
     }
   };
 
+  const handlePdfLoadSuccess = (numPages: number) => {
+    setTotalPages(numPages);
+    toast({
+      title: "PDF Loaded",
+      description: `Successfully loaded ${numPages} pages`,
+    });
+  };
+
+  const handlePdfLoadError = (error: Error) => {
+    toast({
+      title: "Error loading PDF",
+      description: error.message,
+      variant: "destructive",
+    });
+  };
+
   // Show loading state while file is being loaded
   if (loadingFile) {
     return (
@@ -327,7 +349,7 @@ const StudyMaterialContent = () => {
                 <ChevronLeft className="w-5 h-5" />
               </Button>
               <span className="text-sm font-medium min-w-[80px] text-center">
-                {currentPage} / {totalPages}
+                {currentPage} / {totalPages || '...'}
               </span>
               <Button
                 variant="ghost"
@@ -378,7 +400,7 @@ const StudyMaterialContent = () => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onClick={() => window.open(pdfUrl, '_blank')}>
+                <DropdownMenuItem onClick={() => window.open(fileData.gcs_url, '_blank')}>
                   <Download className="w-4 h-4 mr-2" />
                   Download
                 </DropdownMenuItem>
@@ -419,16 +441,16 @@ const StudyMaterialContent = () => {
           </div>
         </div>
 
-        {/* Document Display - PDF Viewer */}
+        {/* Document Display - PDF Viewer with react-pdf */}
         <div className="flex-1 overflow-auto bg-muted/50 flex items-center justify-center p-8">
-          {fileData.mime_type.includes('pdf') ? (
-            <div className="w-full h-full">
-              <iframe
-                src={`${pdfUrl}#page=${currentPage}&zoom=${zoom}`}
-                className="w-full h-full border-0 rounded-lg shadow-2xl"
-                title={fileData.original_name}
-              />
-            </div>
+          {fileData.mime_type.includes('pdf') && pdfUrl ? (
+            <PDFViewer
+              fileUrl={pdfUrl}
+              currentPage={currentPage}
+              zoom={zoom}
+              onLoadSuccess={handlePdfLoadSuccess}
+              onLoadError={handlePdfLoadError}
+            />
           ) : (
             <Card className="p-12 text-center">
               <FileText className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
@@ -436,7 +458,7 @@ const StudyMaterialContent = () => {
               <p className="text-sm text-muted-foreground mb-4">
                 This file type cannot be previewed in the browser
               </p>
-              <Button onClick={() => window.open(pdfUrl, '_blank')}>
+              <Button onClick={() => window.open(fileData.gcs_url, '_blank')}>
                 <Download className="w-4 h-4 mr-2" />
                 Download File
               </Button>
@@ -452,10 +474,16 @@ const StudyMaterialContent = () => {
             min={1}
             max={totalPages}
             value={currentPage}
-            onChange={(e) => setCurrentPage(Number(e.target.value))}
+            onChange={(e) => {
+              const page = Number(e.target.value);
+              if (page >= 1 && page <= totalPages) {
+                setCurrentPage(page);
+              }
+            }}
             className="w-20 h-8"
           />
-          <Progress value={(currentPage / totalPages) * 100} className="w-32 h-2" />
+          <Progress value={totalPages > 0 ? (currentPage / totalPages) * 100 : 0} className="w-32 h-2" />
+          <span className="text-xs text-muted-foreground">{totalPages > 0 ? `${Math.round((currentPage / totalPages) * 100)}%` : '0%'}</span>
         </div>
       </div>
 
