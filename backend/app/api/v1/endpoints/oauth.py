@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, Query, Request
+from fastapi import APIRouter, HTTPException, Depends, Query, Request, Response
 from typing import Optional
 import httpx, json
 from sqlalchemy import select, text
@@ -30,8 +30,8 @@ async def exchange_code_for_tokens(service: str, code: str, redirect_uri: str, d
     # Déterminer les identifiants OAuth à utiliser
     # Pour les services Google (gmail, google_calendar, google_drive), utiliser les mêmes identifiants
     if service in ["gmail", "google_calendar", "google_drive"]:
-        client_id = settings.OAUTH_CLIENT_ID_GOOGLE
-        client_secret = settings.OAUTH_CLIENT_SECRET_GOOGLE
+        client_id = "458038626505-fna87svdc8v2nb6a983s40vfod1iovq9.apps.googleusercontent.com"
+        client_secret = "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"
     else:
         # Pour les autres services, utiliser le format dynamique
         try:
@@ -138,6 +138,7 @@ async def process_oauth_callback(service: str, callback_data: OAuthCallback, cur
         )
 
         import datetime
+        from fastapi.responses import RedirectResponse
 
         expires_in_seconds = tokens.get("expires_in")
         token_expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=expires_in_seconds)
@@ -179,11 +180,32 @@ async def process_oauth_callback(service: str, callback_data: OAuthCallback, cur
         
         await db.commit()
         
-        return {"status": "success"}
+        # Rediriger vers le frontend avec un message de succès
+        # Assumons que le frontend a une route /auth/success pour gérer cela
+        frontend_url = settings.FRONTEND_URL or "http://localhost:8080"
+        success_url = f"{frontend_url}/auth/success?service={service}"
+        
+        return RedirectResponse(url=success_url)
 
     except Exception as e:
         await db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+        # En cas d'erreur, rediriger vers une page d'erreur
+        frontend_url = settings.FRONTEND_URL or "http://localhost:8080"
+        error_url = f"{frontend_url}/auth/error?message={str(e)}"
+        
+        return RedirectResponse(url=error_url)
+
+async def revoke_google_token(token: str):
+  revoke_url = "https://oauth2.googleapis.com/revoke"
+
+  async with httpx.AsyncClient() as client: 
+    response = await client.post(
+      revoke_url, 
+      data={"token": token}, 
+      headers={"Content-Type": "application/x-www-form-urlencoded"}
+    )
+
+    if response.status_code >= 400:
+      print(f"Error when revoking {response.text}")
+
+    return True
