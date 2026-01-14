@@ -20,6 +20,80 @@ router = APIRouter(prefix="/files", tags=["Library"])
 security = HTTPBearer()
 
 
+@router.post("/upload-study", response_model=FileUploadResponse)
+async def upload_study_file(
+    file: UploadFile = File(...),
+    tags: Optional[str] = Query(None, description="Tags additionnels séparés par des virgules"),
+    folder_id: Optional[str] = Query(None, description="ID du sous-dossier dans Study (optionnel)"),
+    current_user: User = Depends(get_current_user),
+    file_service: FileService = Depends(FileService)
+):
+    """
+    Upload un fichier dans StudyMode
+    
+    - Crée automatiquement le dossier "Study" si nécessaire
+    - Place le fichier dans le dossier Study (ou sous-dossier si spécifié)
+    - Ajoute automatiquement le tag "study"
+    
+    - **file**: Fichier à uploader
+    - **tags**: Tags additionnels optionnels
+    - **folder_id**: ID du sous-dossier dans Study (ex: Maths, Finance)
+    """
+    # Validation de la taille du fichier (max 50MB)
+    max_size = 50 * 1024 * 1024  # 50MB
+    if file.size and file.size > max_size:
+        raise HTTPException(
+            status_code=413, 
+            detail=f"Fichier trop volumineux. Taille maximum: {max_size // (1024*1024)}MB"
+        )
+    
+    # Validation du type de fichier
+    allowed_types = [
+        'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+        'application/pdf',
+        'text/plain', 'text/csv', 'text/markdown',
+        'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    ]
+    
+    if file.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Type de fichier non supporté: {file.content_type}"
+        )
+    
+    # ✅ Obtenir ou créer le dossier Study
+    study_folder_id = await file_service.get_or_create_study_folder(str(current_user.id))
+    
+    # Si un folder_id est fourni, vérifier qu'il est bien un sous-dossier de Study
+    target_folder_id = study_folder_id
+    if folder_id:
+        # Vérifier que le dossier existe et appartient à Study
+        folder_info = await file_service.get_folder_by_id(folder_id, str(current_user.id))
+        if folder_info.get('parent_folder_id') == study_folder_id:
+            target_folder_id = folder_id
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Le dossier spécifié n'est pas un sous-dossier de Study"
+            )
+    
+    # Parser les tags et ajouter automatiquement "study"
+    parsed_tags = ['study']  # ✅ Tag "study" toujours présent
+    if tags:
+        additional_tags = [tag.strip() for tag in tags.split(',') if tag.strip()]
+        parsed_tags.extend(additional_tags)
+    
+    # Upload dans le dossier Study
+    return await file_service.upload_file(
+        file=file,
+        user_id=str(current_user.id),
+        tags=parsed_tags,
+        folder_id=target_folder_id
+    )
+
+
 @router.post("/upload", response_model=FileUploadResponse)
 async def upload_file(
     file: UploadFile = File(...),
@@ -110,6 +184,99 @@ async def get_user_file_stats(
     le nombre de fichiers traités par RAG, etc.
     """
     return await file_service.get_user_stats(user_id=str(current_user.id))
+
+
+@router.get("/study-files", response_model=UserFileList)
+async def get_study_files(
+    folder_id: Optional[str] = Query(None, description="ID du sous-dossier dans Study (optionnel)"),
+    limit: int = Query(50, ge=1, le=100, description="Nombre d'éléments par page"),
+    offset: int = Query(0, ge=0, description="Décalage pour la pagination"),
+    current_user: User = Depends(get_current_user),
+    file_service: FileService = Depends(FileService)
+):
+    """
+    Récupère les fichiers du dossier Study pour StudyMode
+    
+    - Si folder_id est null, retourne les fichiers à la racine du dossier Study
+    - Si folder_id est fourni, retourne les fichiers du sous-dossier (Maths, Finance, etc.)
+    
+    - **folder_id**: ID du sous-dossier (null pour la racine de Study)
+    - **limit**: Nombre maximum de fichiers à retourner (1-100)
+    - **offset**: Nombre de fichiers à ignorer pour la pagination
+    """
+    # Obtenir ou créer le dossier Study
+    study_folder_id = await file_service.get_or_create_study_folder(str(current_user.id))
+    
+    # Si un folder_id est fourni, vérifier qu'il appartient à Study
+    target_folder_id = study_folder_id
+    if folder_id:
+        folder_info = await file_service.get_folder_by_id(folder_id, str(current_user.id))
+        if folder_info.get('parent_folder_id') == study_folder_id:
+            target_folder_id = folder_id
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Le dossier spécifié n'est pas un sous-dossier de Study"
+            )
+    
+    # Récupérer les fichiers du dossier Study (ou sous-dossier)
+    return await file_service.get_user_files(
+        user_id=str(current_user.id),
+        folder_id=target_folder_id,
+        limit=limit,
+        offset=offset
+    )
+
+
+@router.get("/study-folders", response_model=dict)
+async def get_study_folders(
+    current_user: User = Depends(get_current_user),
+    file_service: FileService = Depends(FileService)
+):
+    """
+    Récupère les sous-dossiers du dossier Study (Maths, Finance, etc.)
+    
+    Utile pour afficher la navigation dans StudyMode
+    """
+    # Obtenir ou créer le dossier Study
+    study_folder_id = await file_service.get_or_create_study_folder(str(current_user.id))
+    
+    # Récupérer les sous-dossiers de Study
+    return await file_service.get_user_folders(
+        user_id=str(current_user.id),
+        parent_folder_id=study_folder_id
+    )
+
+
+@router.post("/study-folders", response_model=dict)
+async def create_study_subfolder(
+    name: str = Query(..., description="Nom du sous-dossier (ex: Maths, Finance)"),
+    description: Optional[str] = Query(None, description="Description du dossier"),
+    color: str = Query('#8B5CF6', description="Couleur du dossier (hex)"),
+    icon: str = Query('folder', description="Icône du dossier"),
+    current_user: User = Depends(get_current_user),
+    file_service: FileService = Depends(FileService)
+):
+    """
+    Crée un sous-dossier dans Study (ex: Maths, Finance, History)
+    
+    - **name**: Nom du sous-dossier (requis)
+    - **description**: Description optionnelle
+    - **color**: Couleur pour l'UI (hex, par défaut violet)
+    - **icon**: Icône pour l'UI (par défaut 'folder')
+    """
+    # Obtenir ou créer le dossier Study
+    study_folder_id = await file_service.get_or_create_study_folder(str(current_user.id))
+    
+    # Créer le sous-dossier dans Study
+    return await file_service.create_folder(
+        user_id=str(current_user.id),
+        name=name,
+        description=description,
+        parent_folder_id=study_folder_id,  # ✅ Parent = Study
+        color=color,
+        icon=icon
+    )
 
 
 # ========================================
