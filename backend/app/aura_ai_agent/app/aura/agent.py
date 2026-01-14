@@ -1,15 +1,16 @@
 """
 Jarvis agent configuration.
 """
-from google.adk.agents import Agent
+from google.adk.agents import LlmAgent
 from .tools import get_current_time
 from .toolsets import GmailToolset, CalendarToolset
+from app.core.security import before_tool_callback
 
 # Initialize toolsets
 gmail_toolset = GmailToolset()
 calendar_toolset = CalendarToolset()
 
-root_agent = Agent(
+root_agent = LlmAgent(
     name="aura",
     model="gemini-2.0-flash-live-001",
     description="Agent to help with calendar and email operations.",
@@ -126,4 +127,5 @@ root_agent = Agent(
         gmail_toolset,
         calendar_toolset,
     ],
+    before_tool_callback=before_tool_callback
 )

@@ -19,7 +19,7 @@ from opentelemetry.sdk.trace import TracerProvider, export
 from vertexai import agent_engines
 from vertexai.preview.reasoning_engines import AdkApp
 
-from app.aura_agent.agent import root_agent
+from app.aura_ai_agent.app.aura.agent import root_agent
 from app.aura_agent.config import config
 from app.core.utils.gcs import create_bucket_if_not_exists
 from app.core.utils.tracing import CloudTraceLoggingSpanExporter
