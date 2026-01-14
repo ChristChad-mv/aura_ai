@@ -24,8 +24,18 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = Field("development", env="ENVIRONMENT")  # development, staging, production
     
     # CORS settings
-    BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"]
+    BACKEND_CORS_ORIGINS: Union[List[str], str] = Field(
+        default=["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"],
+        env="BACKEND_CORS_ORIGINS"
+    )
     FRONTEND_URL: str = Field("http://localhost:8080", env="FRONTEND_URL")
+    
+    def parse_cors_origins(self) -> List[str]:
+        """Parse CORS origins from string or list"""
+        if isinstance(self.BACKEND_CORS_ORIGINS, str):
+            # Split by comma and strip whitespace
+            return [origin.strip() for origin in self.BACKEND_CORS_ORIGINS.split(",") if origin.strip()]
+        return self.BACKEND_CORS_ORIGINS
     
     # Cookie security settings (auto-detected based on environment)
     @property

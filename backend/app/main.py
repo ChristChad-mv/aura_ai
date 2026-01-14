@@ -37,28 +37,18 @@ async def shutdown_event():
     cleanup_temp_credentials()
 
 # Set all CORS enabled origins
-if settings.BACKEND_CORS_ORIGINS:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["*"],
-        max_age=3600,
-    )
-else:
-    # Fallback CORS for development only
-    logger.warning("⚠️  BACKEND_CORS_ORIGINS not set. Using default localhost origins for development.")
-    logger.warning("⚠️  For production, set BACKEND_CORS_ORIGINS in .env")
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["http://localhost:8080", "http://localhost:3000", "http://127.0.0.1:8080"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["*"],
-    )
+cors_origins = settings.parse_cors_origins()
+logger.info(f"🌐 CORS enabled for origins: {cors_origins}")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=3600,
+)
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
