@@ -19,8 +19,8 @@ from ..core.config import settings
 
 class GCSService:
     def __init__(self):
-        # 🧪 TEST TEMPORAIRE : Hardcoder le bucket name
-        self.bucket_name = "bucket_aura_agent"  # ← HARDCODÉ POUR TESTER
+        # ✅ Utiliser le bucket name depuis settings
+        self.bucket_name = settings.GCS_BUCKET_NAME or settings.GOOGLE_CLOUD_STAGING_BUCKET
         
         # Vérifier si GCS est configuré
         if not self.bucket_name:
