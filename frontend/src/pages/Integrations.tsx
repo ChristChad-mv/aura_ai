@@ -64,13 +64,13 @@ export default function Integrations() {
       await toggleIntegration(integrationId, !currentStatus);
       
       toast({
-        title: currentStatus ? "Service Désactivé" : "Service Activé",
-        description: `La connexion a été ${currentStatus ? 'désactivée' : 'activée'} avec succès`,
+        title: currentStatus ? "Service Deactivated" : "Service Activated",
+        description: `The connection has been ${currentStatus ? 'deactivated' : 'activated'} successfully`,
       });
     } catch (err) {
       toast({
         title: "Error",
-        description: err instanceof Error ? err.message : "Échec de la modification de la connexion",
+        description: err instanceof Error ? err.message : "Failed to modify the connection",
         variant: "destructive",
       });
     }
@@ -81,13 +81,13 @@ export default function Integrations() {
       await deactivateIntegration(integrationId);
       
       toast({
-        title: "Service Désactivé",
-        description: "Le service a été désactivé avec succès. Vous pouvez le réactiver à tout moment.",
+        title: "Service Deactivated",
+        description: "The service has been deactivated successfully. You can reactivate it at any time.",
       });
     } catch (err) {
       toast({
-        title: "Erreur",
-        description: err instanceof Error ? err.message : "Échec de la désactivation du service",
+        title: "Error",
+        description: err instanceof Error ? err.message : "Failed to deactivate the service",
         variant: "destructive",
       });
     }
@@ -98,13 +98,13 @@ export default function Integrations() {
       await deleteIntegration(integrationId);
       
       toast({
-        title: "Intégration Supprimée",
-        description: "L'intégration a été supprimée avec succès. Vous devrez vous reconnecter pour utiliser ce service.",
+        title: "Integration Deleted",
+        description: "The integration has been deleted successfully. You will need to reconnect to use this service.",
       });
     } catch (err) {
       toast({
-        title: "Erreur",
-        description: err instanceof Error ? err.message : "Échec de la suppression de l'intégration",
+        title: "Error",
+        description: err instanceof Error ? err.message : "Failed to delete the integration",
         variant: "destructive",
       });
     }
@@ -131,7 +131,7 @@ export default function Integrations() {
     }
   };
 
-  const getTokenStatus = (integration: any) => {
+  const getTokenStatus = (integration: { token_expires_at?: string }) => {
     if (!integration.token_expires_at) return { status: "valid", text: "Permanent" };
     
     const expiresAt = new Date(integration.token_expires_at);
@@ -139,11 +139,11 @@ export default function Integrations() {
     const hoursUntilExpiry = (expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60);
     
     if (hoursUntilExpiry < 0) {
-      return { status: "expired", text: "Expiré" };
+      return { status: "expired", text: "Expired" };
     } else if (hoursUntilExpiry < 24) {
-      return { status: "expiring", text: `Expire dans ${Math.round(hoursUntilExpiry)}h` };
+      return { status: "expiring", text: `Expires in ${Math.round(hoursUntilExpiry)}h` };
     } else {
-      return { status: "valid", text: `Expire le ${expiresAt.toLocaleDateString()}` };
+      return { status: "valid", text: `Expires on ${expiresAt.toLocaleDateString()}` };
     }
   };
 
@@ -155,7 +155,7 @@ export default function Integrations() {
     );
   }
 
-  // Filtrer pour ne montrer que les intégrations actives
+  // Filter to show only active integrations
   const activeIntegrations = integrations.filter(integration => integration.is_active);
   const inactiveIntegrations = integrations.filter(integration => !integration.is_active);
 
@@ -165,16 +165,16 @@ export default function Integrations() {
       <div className="p-6 pb-4 bg-background/80 backdrop-blur sticky top-0 z-10">
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-bold mb-2">Mes Intégrations</h1>
+            <h1 className="text-3xl font-bold mb-2">My Integrations</h1>
             <p className="text-muted-foreground text-lg">
-              Gérez vos services connectés et leurs paramètres.
+              Manage your connected services and their settings.
             </p>
           </div>
           
           <Link to="/marketplace">
             <Button variant="outline">
               <ExternalLink className="w-4 h-4 mr-2" />
-              Découvrir plus de services
+              Discover more services
             </Button>
           </Link>
         </div>
@@ -193,7 +193,7 @@ export default function Integrations() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{activeIntegrations.length}</p>
-                    <p className="text-sm text-muted-foreground">Actives</p>
+                    <p className="text-sm text-muted-foreground">Active</p>
                   </div>
                 </div>
               </CardContent>
@@ -207,7 +207,7 @@ export default function Integrations() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{inactiveIntegrations.length}</p>
-                    <p className="text-sm text-muted-foreground">Inactives</p>
+                    <p className="text-sm text-muted-foreground">Inactive</p>
                   </div>
                 </div>
               </CardContent>
@@ -233,14 +233,14 @@ export default function Integrations() {
             <Card className="p-8 text-center">
               <CardContent>
                 <ExternalLink className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-xl font-semibold mb-2">Aucun service connecté</h3>
+                <h3 className="text-xl font-semibold mb-2">No connected services</h3>
                 <p className="text-muted-foreground mb-4">
-                  Vous n'avez encore connecté aucun service. Découvrez notre marketplace pour commencer.
+                  You haven't connected any services yet. Discover our marketplace to get started.
                 </p>
                 <Link to="/marketplace">
                   <Button>
                     <ExternalLink className="w-4 h-4 mr-2" />
-                    Découvrir les services
+                    Discover services
                   </Button>
                 </Link>
               </CardContent>
@@ -251,7 +251,7 @@ export default function Integrations() {
           {activeIntegrations.length > 0 && (
             <div className="mb-8">
               <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                Services Actifs
+                Active Services
                 <Badge variant="default">{activeIntegrations.length}</Badge>
               </h2>
               
@@ -282,7 +282,7 @@ export default function Integrations() {
           {inactiveIntegrations.length > 0 && (
             <div className="mb-8">
               <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                Services Inactifs
+                Inactive Services
                 <Badge variant="secondary">{inactiveIntegrations.length}</Badge>
               </h2>
               
@@ -312,11 +312,11 @@ export default function Integrations() {
                 <div className="flex items-start gap-4">
                   <Shield className="w-6 h-6 text-primary mt-1" />
                   <div>
-                    <h3 className="font-semibold mb-2">Gestion des Accès</h3>
+                    <h3 className="font-semibold mb-2">Access Management</h3>
                     <p className="text-sm text-muted-foreground">
-                      Vous pouvez révoquer l'accès à tout moment en désactivant un service ou en supprimant 
-                      complètement la connexion. Pour une sécurité maximale, vous pouvez également révoquer 
-                      les permissions directement depuis les paramètres de chaque service.
+                      You can revoke access at any time by deactivating a service or completely deleting 
+                      the connection. For maximum security, you can also revoke permissions directly from 
+                      each service's settings.
                     </p>
                   </div>
                 </div>

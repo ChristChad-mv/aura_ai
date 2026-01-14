@@ -221,7 +221,7 @@ const Library: React.FC = () => {
   };
 
   const handleDeleteFolder = async (folderId: string) => {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer ce dossier ? Les fichiers seront déplacés vers la racine.')) {
+    if (!confirm('Are you sure you want to delete this folder? Files will be moved to the root.')) {
       return;
     }
 
@@ -229,7 +229,7 @@ const Library: React.FC = () => {
   };
 
   const handleDeleteFile = async (fileId: string) => {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer ce fichier ? Cette action est irréversible.')) {
+    if (!confirm('Are you sure you want to delete this file? This action is irreversible.')) {
       return;
     }
 
@@ -245,7 +245,7 @@ const Library: React.FC = () => {
   };
 
   const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('fr-FR', {
+    return new Date(dateString).toLocaleDateString('en-US', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -272,7 +272,7 @@ const Library: React.FC = () => {
       <div className="container mx-auto px-4 py-8">
         <Alert>
           <AlertDescription>
-            Vous devez être connecté pour accéder à votre bibliothèque.
+            You must be logged in to access your library.
           </AlertDescription>
         </Alert>
       </div>
@@ -281,12 +281,12 @@ const Library: React.FC = () => {
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-6">
-      {/* Header avec stats */}
+      {/* Header with stats */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Ma Bibliothèque</h1>
+          <h1 className="text-3xl font-bold">My Library</h1>
           <p className="text-muted-foreground">
-            Gérez vos fichiers et documents
+            Manage your files and documents
           </p>
         </div>
 
@@ -297,7 +297,7 @@ const Library: React.FC = () => {
                 <File className="w-4 h-4 text-blue-600" />
                 <div>
                   <p className="text-sm font-medium">{stats.total_files}</p>
-                  <p className="text-xs text-muted-foreground">Fichiers</p>
+                  <p className="text-xs text-muted-foreground">Files</p>
                 </div>
               </div>
             </Card>
@@ -306,7 +306,7 @@ const Library: React.FC = () => {
                 <Folder className="w-4 h-4 text-yellow-600" />
                 <div>
                   <p className="text-sm font-medium">{folders.length}</p>
-                  <p className="text-xs text-muted-foreground">Dossiers</p>
+                  <p className="text-xs text-muted-foreground">Folders</p>
                 </div>
               </div>
             </Card>
@@ -315,7 +315,7 @@ const Library: React.FC = () => {
                 <BarChart3 className="w-4 h-4 text-purple-600" />
                 <div>
                   <p className="text-sm font-medium">{formatFileSize(stats.total_size)}</p>
-                  <p className="text-xs text-muted-foreground">Taille totale</p>
+                  <p className="text-xs text-muted-foreground">Total size</p>
                 </div>
               </div>
             </Card>
@@ -332,13 +332,13 @@ const Library: React.FC = () => {
         )}
       </div>
 
-      {/* Bannière contextuelle - SIMPLIFIÉE pour la racine */}
+      {/* Contextual banner - SIMPLIFIED for root */}
       <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950 dark:to-indigo-950 border-blue-200 dark:border-blue-800">
         <CardContent className="p-4">
           <div className="flex items-center gap-2 text-sm">
             <Home className="w-4 h-4" />
             <span className="font-medium text-blue-900 dark:text-blue-100">
-              Mon Drive
+              My Drive
             </span>
           </div>
           
@@ -346,15 +346,15 @@ const Library: React.FC = () => {
             <p className="text-sm text-blue-800 dark:text-blue-200 flex items-center gap-2">
               <Home className="w-4 h-4" />
               <span>
-                Vous êtes à la <strong>racine</strong> de votre bibliothèque. 
-                Cliquez sur un dossier pour y accéder.
+                You are at the <strong>root</strong> of your library. 
+                Click on a folder to access it.
               </span>
             </p>
           </div>
         </CardContent>
       </Card>
 
-      {/* Zone d'upload */}
+      {/* Upload zone */}
       <Card 
         className={cn(
           "border-2 border-dashed transition-colors",
@@ -367,10 +367,10 @@ const Library: React.FC = () => {
         <CardContent className="p-8 text-center">
           <Upload className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
           <h3 className="text-lg font-semibold mb-2">
-            Glissez-déposez vos fichiers ici
+            Drag and drop your files here
           </h3>
           <p className="text-muted-foreground mb-4">
-            ou cliquez pour sélectionner des fichiers
+            or click to select files
           </p>
           <div className="flex gap-2 justify-center">
             <Button 
@@ -378,7 +378,7 @@ const Library: React.FC = () => {
               disabled={loading}
             >
               <Plus className="w-4 h-4 mr-2" />
-              Sélectionner des fichiers
+              Select files
             </Button>
             <Button 
               onClick={() => setIsCreateFolderDialogOpen(true)}
@@ -386,7 +386,7 @@ const Library: React.FC = () => {
               variant="outline"
             >
               <FolderPlus className="w-4 h-4 mr-2" />
-              Nouveau dossier
+              New folder
             </Button>
           </div>
           <input
@@ -400,19 +400,19 @@ const Library: React.FC = () => {
             <div className="mt-4">
               <Progress value={uploadProgress} className="w-full" />
               <p className="text-sm text-muted-foreground mt-2">
-                Upload en cours... {uploadProgress}%
+                Upload in progress... {uploadProgress}%
               </p>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Filtres et recherche */}
+      {/* Filters and search */}
       <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder="Rechercher des fichiers ou tags..."
+            placeholder="Search files or tags..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -421,10 +421,10 @@ const Library: React.FC = () => {
 
         <Tabs value={selectedFileType} onValueChange={setSelectedFileType}>
           <TabsList>
-            <TabsTrigger value="all">Tous</TabsTrigger>
+            <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="images">Images</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
-            <TabsTrigger value="videos">Vidéos</TabsTrigger>
+            <TabsTrigger value="videos">Videos</TabsTrigger>
             <TabsTrigger value="audio">Audio</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -457,17 +457,17 @@ const Library: React.FC = () => {
       {loading && files.length === 0 && folders.length === 0 ? (
         <div className="text-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">Chargement...</p>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
         </div>
       ) : (
         <>
-          {/* Liste des dossiers - UNIQUEMENT À LA RACINE */}
+          {/* Folders list - ONLY AT ROOT */}
           {folders.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                   <Folder className="w-4 h-4" />
-                  Dossiers
+                  Folders
                 </h3>
                 <Badge variant="secondary">{folders.length}</Badge>
               </div>
@@ -493,7 +493,7 @@ const Library: React.FC = () => {
                           <div>
                             <h3 className="font-medium">{folder.name}</h3>
                             <p className="text-xs text-muted-foreground">
-                              {folder.file_count} fichier{folder.file_count > 1 ? 's' : ''}
+                              {folder.file_count} file{folder.file_count > 1 ? 's' : ''}
                             </p>
                           </div>
                         </div>
@@ -508,7 +508,7 @@ const Library: React.FC = () => {
                               setRenameValue(folder.name);
                               setIsRenameFolderDialogOpen(true);
                             }}
-                            title="Renommer"
+                            title="Rename"
                           >
                             <Edit2 className="w-4 h-4" />
                           </Button>
@@ -519,7 +519,7 @@ const Library: React.FC = () => {
                               e.stopPropagation();
                               handleDeleteFolder(folder.id);
                             }}
-                            title="Supprimer"
+                            title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -532,16 +532,16 @@ const Library: React.FC = () => {
             </div>
           )}
 
-          {/* Liste des fichiers */}
+          {/* Files list */}
           {filteredAndSortedFiles.length === 0 && folders.length === 0 ? (
             <Card>
               <CardContent className="p-12 text-center">
                 <File className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-                <h3 className="text-lg font-semibold mb-2">Aucun fichier trouvé</h3>
+                <h3 className="text-lg font-semibold mb-2">No files found</h3>
                 <p className="text-muted-foreground">
                   {searchTerm || selectedFileType !== 'all' 
-                    ? "Essayez de modifier vos filtres de recherche."
-                    : "Commencez par créer un dossier ou uploader des fichiers."}
+                    ? "Try adjusting your search filters."
+                    : "Start by creating a folder or uploading files."}
                 </p>
               </CardContent>
             </Card>
@@ -552,7 +552,7 @@ const Library: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                       <FileText className="w-4 h-4" />
-                      Fichiers
+                      Files
                     </h3>
                     <Badge variant="secondary">{filteredAndSortedFiles.length}</Badge>
                   </div>
@@ -583,7 +583,7 @@ const Library: React.FC = () => {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => window.open(file.gcs_url, '_blank')}
-                                title="Télécharger"
+                                title="Download"
                               >
                                 <Download className="w-4 h-4" />
                               </Button>
@@ -591,7 +591,7 @@ const Library: React.FC = () => {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => handleDeleteFile(file.id)}
-                                title="Supprimer"
+                                title="Delete"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </Button>
@@ -622,7 +622,7 @@ const Library: React.FC = () => {
                                 <div className="flex gap-1 mt-1">
                                   <Input
                                     size="sm"
-                                    placeholder="Nouveau tag"
+                                    placeholder="New tag"
                                     value={newTag}
                                     onChange={(e) => setNewTag(e.target.value)}
                                     onKeyPress={(e) => {
@@ -668,21 +668,21 @@ const Library: React.FC = () => {
         </>
       )}
 
-      {/* Dialog pour créer un dossier */}
+      {/* Dialog to create a folder */}
       <Dialog open={isCreateFolderDialogOpen} onOpenChange={setIsCreateFolderDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Créer un nouveau dossier</DialogTitle>
+            <DialogTitle>Create a new folder</DialogTitle>
             <DialogDescription>
-              Organisez vos fichiers en créant un nouveau dossier.
+              Organize your files by creating a new folder.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="folder-name">Nom du dossier</Label>
+              <Label htmlFor="folder-name">Folder name</Label>
               <Input
                 id="folder-name"
-                placeholder="Ex: Documents scolaires"
+                placeholder="Ex: School Documents"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 onKeyPress={(e) => {
@@ -693,10 +693,10 @@ const Library: React.FC = () => {
               />
             </div>
             <div>
-              <Label htmlFor="folder-description">Description (optionnel)</Label>
+              <Label htmlFor="folder-description">Description (optional)</Label>
               <Input
                 id="folder-description"
-                placeholder="Ex: Tous mes documents pour l'université"
+                placeholder="Ex: All my university documents"
                 value={newFolderDescription}
                 onChange={(e) => setNewFolderDescription(e.target.value)}
               />
@@ -704,29 +704,29 @@ const Library: React.FC = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCreateFolderDialogOpen(false)}>
-              Annuler
+              Cancel
             </Button>
             <Button onClick={handleCreateFolder} disabled={!newFolderName.trim()}>
-              Créer
+              Create
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Dialog pour renommer un dossier */}
+      {/* Dialog to rename a folder */}
       <Dialog open={isRenameFolderDialogOpen} onOpenChange={setIsRenameFolderDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renommer le dossier</DialogTitle>
+            <DialogTitle>Rename folder</DialogTitle>
             <DialogDescription>
-              Choisissez un nouveau nom pour ce dossier.
+              Choose a new name for this folder.
             </DialogDescription>
           </DialogHeader>
           <div>
-            <Label htmlFor="rename-folder">Nouveau nom</Label>
+            <Label htmlFor="rename-folder">New name</Label>
             <Input
               id="rename-folder"
-              placeholder="Nouveau nom"
+              placeholder="New name"
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
               onKeyPress={(e) => {
@@ -738,10 +738,10 @@ const Library: React.FC = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsRenameFolderDialogOpen(false)}>
-              Annuler
+              Cancel
             </Button>
             <Button onClick={handleRenameFolder} disabled={!renameValue.trim()}>
-              Renommer
+              Rename
             </Button>
           </DialogFooter>
         </DialogContent>
