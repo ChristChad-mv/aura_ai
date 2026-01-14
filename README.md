@@ -1,10 +1,14 @@
-# 🌟 Aura AI - Intelligent Personal Assistant
+# 🌟 Aura AI - Intelligent Personal Assistant & Study Workspace
 
 [![Deploy Status](https://img.shields.io/badge/deploy-production-success)](https://aura-ai-five.vercel.app)
 [![Backend](https://img.shields.io/badge/backend-Cloud%20Run-blue)](https://aura-ai-oyam42wcpq-ew.a.run.app)
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 
-**Aura AI** is a full-stack intelligent assistant powered by Google's Generative AI, designed to help users manage their digital life through natural language interactions, file management, and seamless integration with popular productivity tools.
+**Aura AI** is a comprehensive full-stack platform combining two powerful systems:
+
+🤖 **AI Agent System**: An intelligent personal assistant that integrates with your digital life (Gmail, Calendar, Drive, Notion, Spotify, Reddit, etc.) through natural language interactions and function calling.
+
+📚 **RAG Study Workspace**: An advanced study environment powered by Vertex AI RAG Engine for document analysis, interactive learning, and knowledge management with PDF viewing, flashcards, quizzes, and AI-powered study assistance.
 
 ---
 
@@ -25,23 +29,40 @@
 
 ## ✨ Features
 
-### 🤖 AI-Powered Assistant
-- **Natural Language Processing**: Interact with your assistant using conversational AI
-- **Context-Aware Responses**: Maintains conversation history for coherent interactions
-- **Multi-turn Conversations**: Supports complex, multi-step tasks
+### 🤖 AI Agent System
+- **Personal Assistant**: Natural language interactions for productivity tasks
+- **Service Integrations**: 
+  - **Gmail**: Email management, reading, and composition
+  - **Google Calendar**: Event creation, scheduling, and management
+  - **Google Drive**: File operations and management
+  - **Notion**: Workspace and content management
+  - **Spotify**: Music control and playlist management  
+  - **Reddit**: Browse, post, and interact with communities
+- **Function Calling**: Advanced tool usage through Google Agent Development Kit (ADK)
+- **Context-Aware Responses**: Maintains conversation history across interactions
+- **Multi-turn Conversations**: Supports complex, multi-step workflows
 
-### 📚 Study & Library Management
-- **File Upload & Organization**: Upload PDFs, images, and documents
-- **Folder Structure**: Organize files into custom folders
-- **PDF Viewer**: Built-in PDF viewing with highlighting and annotations
-- **Thumbnail Generation**: Automatic thumbnail creation for visual browsing
-- **Search & Filter**: Quick file search and filtering capabilities
+### 📚 RAG Study Workspace
+- **Vertex AI RAG Engine**: Advanced document understanding and question answering
+- **Interactive Study Tools**:
+  - **PDF Viewer**: Full-page vertical scrolling with auto-sync navigation
+  - **AI Flashcards**: Auto-generated with 3D flip animations and keyboard navigation
+  - **Smart Quizzes**: Multiple-choice questions with explanations and scoring
+  - **Study Notes**: AI-generated structured notes with Markdown rendering
+  - **Chat Assistant**: Document-specific Q&A with citations and context
+- **Document Management**: 
+  - **File Upload & Organization**: Support for PDFs, images, and documents
+  - **Folder Structure**: Organize study materials into custom folders
+  - **Thumbnail Generation**: Visual browsing with automatic thumbnails
+  - **Search & Filter**: Quick file discovery and filtering
+- **Study Analytics**: Progress tracking and knowledge assessment
 
-### 🔗 Integrations
-- **Google Services**: Gmail, Google Calendar, Google Drive
-- **Microsoft 365**: Outlook, OneDrive
-- **Other Services**: Notion, Spotify
-- **OAuth 2.0**: Secure authentication for all integrations
+### 🔗 Service Integrations
+- **OAuth 2.0**: Secure authentication for all third-party services
+- **Google Services**: Gmail, Calendar, Drive with full API access
+- **Productivity Tools**: Notion workspace integration
+- **Media Services**: Spotify for music and focus sessions
+- **Social Platforms**: Reddit for community engagement
 
 ### 🔐 Security & Authentication
 - **Supabase Auth**: Secure user authentication and authorization
@@ -80,10 +101,17 @@
 
 ### AI & ML
 ```
-├── Google Generative AI (Gemini)
-├── LangChain (Agent Framework)
+AI Agent System:
+├── Google Generative AI (Gemini 1.5 Pro/Flash)
 ├── Google Agent Development Kit (ADK)
-└── Function Calling (Tool Integration)
+├── Function Calling & Tool Integration
+└── LangChain (Agent Framework)
+
+RAG Study System:
+├── Vertex AI RAG Engine (europe-west1)
+├── RagCorpora & Vector Embeddings
+├── Document Indexing & Retrieval
+└── Contextual Question Answering
 ```
 
 ### Infrastructure
@@ -100,47 +128,77 @@
 ## 🏗 Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        Client Layer                          │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │  React App (Vite) - https://aura-ai-five.vercel.app  │  │
-│  │  • UI Components (shadcn/ui)                          │  │
-│  │  • State Management (TanStack Query)                  │  │
-│  │  • Authentication (Supabase Client)                   │  │
-│  └──────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              │ HTTPS/WSS
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                      API Gateway Layer                       │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │  FastAPI Backend - Cloud Run                          │  │
-│  │  • REST API Endpoints                                 │  │
-│  │  • WebSocket for Chat                                 │  │
-│  │  • CORS Configuration                                 │  │
-│  └──────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                ┌─────────────┼─────────────┐
-                ▼             ▼             ▼
-┌──────────────────┐  ┌──────────────┐  ┌─────────────────┐
-│   Data Layer     │  │   AI Layer   │  │  Storage Layer  │
-│                  │  │              │  │                 │
-│  Supabase        │  │  Google AI   │  │  Cloud Storage  │
-│  • PostgreSQL    │  │  • Gemini    │  │  • Files        │
-│  • Auth          │  │  • ADK       │  │  • Thumbnails   │
-│  • RLS           │  │  • Tools     │  │  • Signed URLs  │
-└──────────────────┘  └──────────────┘  └─────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                              Client Layer                                │
+│  ┌─────────────────────────────────────────────────────────────────────┐ │
+│  │       React App (Vite) - https://aura-ai-five.vercel.app            │ │
+│  │  ┌────────────────────┐  ┌─────────────────────────────────────────┐ │ │
+│  │  │   AI Agent Chat    │  │         RAG Study Workspace            │ │ │
+│  │  │  • Service Tools   │  │  • PDF Viewer (Vertical Scroll)       │ │ │
+│  │  │  • OAuth Flow      │  │  • AI Flashcards & Quizzes            │ │ │
+│  │  │  • Function Calls  │  │  • Document Chat with Citations       │ │ │
+│  │  │  • Multi-turn      │  │  • Study Notes Generation             │ │ │
+│  │  └────────────────────┘  └─────────────────────────────────────────┘ │ │
+│  │          • shadcn/ui Components & TailwindCSS Styling               │ │
+│  │          • TanStack Query State Management                          │ │
+│  │          • Supabase Client Authentication                           │ │
+│  └─────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      │ HTTPS/WSS
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                            API Gateway Layer                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐ │
+│  │              FastAPI Backend - Cloud Run (europe-west1)             │ │
+│  │  • REST API Endpoints • WebSocket Chat • CORS Configuration         │ │
+│  └─────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────┘
+                                      │
+          ┌──────────────────────────┼──────────────────────────┐
+          ▼                          ▼                          ▼
+┌─────────────────┐    ┌─────────────────────────┐    ┌─────────────────┐
+│   Data Layer    │    │       AI Layer          │    │  Storage Layer  │
+│                 │    │                         │    │                 │
+│  Supabase       │    │  🤖 Agent System        │    │  Cloud Storage  │
+│  • PostgreSQL   │    │  ├── Gemini 1.5 Pro    │    │  • PDF Files    │
+│  • Row Security │    │  ├── ADK Framework      │    │  • Thumbnails   │
+│  • Auth & JWT   │    │  └── Function Calling   │    │  • Signed URLs  │
+│  • File Refs    │    │                         │    │  • CORS Config  │
+│                 │    │  📚 RAG System          │    │                 │
+│                 │    │  ├── Vertex AI RAG      │    │                 │
+│                 │    │  ├── RagCorpora         │    │                 │
+│                 │    │  ├── Vector Embeddings  │    │                 │
+│                 │    │  └── Document Context   │    │                 │
+└─────────────────┘    └─────────────────────────┘    └─────────────────┘
+                                      │
+                       ┌──────────────┼──────────────┐
+                       ▼              ▼              ▼
+              ┌─────────────┐  ┌──────────┐  ┌──────────────┐
+              │ Third-Party │  │ Google   │  │    Other     │
+              │  Services   │  │ Services │  │  Services    │
+              │             │  │          │  │              │
+              │ • Gmail     │  │ • Drive  │  │ • Notion     │
+              │ • Calendar  │  │ • Cloud  │  │ • Spotify    │
+              │ • OAuth     │  │ • Vertex │  │ • Reddit     │
+              └─────────────┘  └──────────┘  └──────────────┘
 ```
 
 ### Data Flow
 
-1. **User Interaction**: User interacts with React frontend
-2. **API Request**: Frontend calls FastAPI backend via HTTPS
-3. **Authentication**: Request validated using Supabase JWT
-4. **Processing**: Backend processes request, calls AI/storage services
-5. **Response**: Data returned to frontend and rendered
+#### AI Agent System Flow
+1. **User Message**: User sends message in AI chat interface
+2. **Agent Processing**: Google ADK processes message and determines required tools
+3. **Function Calling**: System calls appropriate service APIs (Gmail, Calendar, etc.)
+4. **Service Integration**: OAuth-authenticated requests to third-party services
+5. **Response Generation**: Gemini generates contextual response with results
+
+#### RAG Study System Flow
+1. **Document Upload**: User uploads PDF to study workspace
+2. **RAG Indexing**: Document processed and indexed in Vertex AI RAG corpus
+3. **Study Interaction**: User generates flashcards, quizzes, or asks questions
+4. **Context Retrieval**: RAG system retrieves relevant document sections
+5. **AI Generation**: Gemini generates study materials with citations and context
 
 ---
 
@@ -274,10 +332,20 @@ DELETE /api/v1/files/{id}      # Delete file
 POST   /api/v1/files/folders   # Create folder
 ```
 
-#### Chat & AI
+#### AI Agent & Chat
 ```http
-POST /api/v1/chat/message      # Send chat message
+POST /api/v1/chat/message      # Send message to AI agent
 WS   /api/v1/ws/chat           # WebSocket chat connection
+POST /api/v1/agent/function    # Execute agent function call
+```
+
+#### RAG Study System
+```http
+POST /api/v1/study/prepare     # Prepare document for study
+POST /api/v1/study/question    # Ask question about document
+POST /api/v1/study/flashcards  # Generate flashcards
+POST /api/v1/study/quiz        # Generate quiz
+POST /api/v1/study/notes       # Generate study notes
 ```
 
 #### Integrations
@@ -321,10 +389,14 @@ GOOGLE_CLOUD_STAGING_BUCKET=your-bucket-name
 GCS_BUCKET_NAME=your-bucket-name
 GCS_SERVICE_ACCOUNT_EMAIL=your-sa@project.iam.gserviceaccount.com
 
-# Google AI
+# Google AI (Agent System)
 GOOGLE_API_KEY=your_google_api_key
 GOOGLE_GENAI_USE_VERTEXAI=True
-USE_VERTEX_AI=False
+
+# Vertex AI RAG (Study System)
+USE_VERTEX_AI=True
+EMBEDDING_MODEL=text-embedding-004
+MODEL_ID=gemini-1.5-flash-001
 
 # OAuth (Google)
 CLIENT_ID_GOOGLE=your-client-id.apps.googleusercontent.com
@@ -549,14 +621,27 @@ For support, email support@aura-ai.com or open an issue in the GitHub repository
 
 ## 🗺️ Roadmap
 
-- [ ] Mobile app (React Native)
+### AI Agent System
 - [ ] Voice interaction support
-- [ ] Advanced RAG with vector search
+- [ ] Advanced email composition and sending
+- [ ] Calendar event creation with natural language
+- [ ] Custom agent workflows and automation
+- [ ] Integration with Microsoft 365
+- [ ] Slack and Discord integrations
+
+### RAG Study System  
+- [ ] Advanced vector search with semantic similarity
+- [ ] Multi-document RAG conversations
+- [ ] Study session analytics and progress tracking
+- [ ] Collaborative study spaces
+- [ ] Spaced repetition algorithms for flashcards
+- [ ] Audio/video content processing
+
+### Platform
+- [ ] Mobile app (React Native)
 - [ ] Multi-language support
-- [ ] Collaboration features
-- [ ] Calendar event creation
-- [ ] Email composition and sending
-- [ ] Custom agent workflows
+- [ ] Real-time collaboration features
+- [ ] Advanced security and privacy controls
 
 ---
 
