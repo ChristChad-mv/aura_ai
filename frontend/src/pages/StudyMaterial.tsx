@@ -56,7 +56,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLibrary, LibraryFile } from "@/hooks/useLibrary";
 import { useToast } from "@/hooks/use-toast";
+import { useStudyMaterial } from "@/hooks/useStudyMaterial";
 import { PDFViewer } from "@/components/pdf/PDFViewer";
+import { ChatTab, FlashcardsTab, QuizTab, NotesTab, PodcastTab } from "@/components/study";
 
 interface Message {
   id: string;
@@ -64,6 +66,7 @@ interface Message {
   isUser: boolean;
   timestamp: Date;
   type?: "text" | "suggestion" | "insight";
+  citations?: Array<{ content: string; source?: string }>;
 }
 
 interface Flashcard {
@@ -79,6 +82,26 @@ const StudyMaterialContent = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { getFileById } = useLibrary();
+  
+  // Study Material hook
+  const {
+    isAsking,
+    isGeneratingNotes,
+    isGeneratingFlashcards,
+    isGeneratingQuiz,
+    isPreparing,
+    currentAnswer,
+    currentNotes,
+    currentFlashcards,
+    currentQuiz,
+    studyStatus,
+    getStudyStatus,
+    askQuestion,
+    generateNotes,
+    generateFlashcards: generateFlashcardsAPI,
+    generateQuiz: generateQuizAPI,
+    prepareDocument,
+  } = useStudyMaterial();
 
   // File state
   const [fileData, setFileData] = useState<LibraryFile | null>(null);
@@ -133,6 +156,9 @@ const StudyMaterialContent = () => {
           // Pass the URL directly without additional encoding since it's already signed and encoded
           const proxyUrl = `${config.apiUrl}/proxy/pdf?url=${gcsUrl}`;
           setPdfUrl(proxyUrl);
+          
+          // Load study status
+          await getStudyStatus(materialId);
         } else {
           toast({
             title: "Error",
@@ -147,14 +173,13 @@ const StudyMaterialContent = () => {
           description: "Failed to load file",
           variant: "destructive",
         });
-        navigate("/study");
       } finally {
         setLoadingFile(false);
       }
     };
 
     loadFile();
-  }, [materialId, getFileById, navigate, toast]);
+  }, [materialId, getFileById, navigate, toast, getStudyStatus]);
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -203,12 +228,13 @@ const StudyMaterialContent = () => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSendMessage = () => {
-    if (!chatInput.trim()) return;
+  const handleSendMessage = async () => {
+    if (!chatInput.trim() || !materialId) return;
 
+    const userQuestion = chatInput.trim();
     const newMessage: Message = {
       id: Date.now().toString(),
-      content: chatInput,
+      content: userQuestion,
       isUser: true,
       timestamp: new Date(),
     };
@@ -216,26 +242,32 @@ const StudyMaterialContent = () => {
     setMessages([...messages, newMessage]);
     setChatInput("");
 
-    // Simulate AI response with more context-aware replies
-    setTimeout(() => {
-      const responses = [
-        "I can help you understand that concept better. Let me break it down step by step...",
-        "That's a great question! Based on the content in this document, here's what you need to know...",
-        "I notice you're asking about a complex topic. Would you like me to create some flashcards to help you remember this?",
-        "Let me find the relevant section in the document and explain it in simpler terms...",
-      ];
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: (Date.now() + 1).toString(),
-          content: responses[Math.floor(Math.random() * responses.length)],
-          isUser: false,
-          timestamp: new Date(),
-          type: "text",
-        },
-      ]);
-    }, 1000);
+    // Call the API to ask the question
+    const response = await askQuestion(materialId, userQuestion);
+    
+    if (response) {
+      // Add the AI response with citations
+      const aiMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: response.answer,
+        isUser: false,
+        timestamp: new Date(),
+        type: "text",
+        citations: response.citations || [], // Include citations in the message
+      };
+      
+      setMessages((prev) => [...prev, aiMessage]);
+    } else {
+      // Error fallback
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: "Sorry, I encountered an error while processing your question. Please try again.",
+        isUser: false,
+        timestamp: new Date(),
+        type: "text",
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -280,10 +312,6 @@ const StudyMaterialContent = () => {
 
   const handlePdfLoadSuccess = (numPages: number) => {
     setTotalPages(numPages);
-    toast({
-      title: "PDF Loaded",
-      description: `Successfully loaded ${numPages} pages`,
-    });
   };
 
   const handlePdfLoadError = (error: Error) => {
@@ -420,26 +448,40 @@ const StudyMaterialContent = () => {
         </div>
 
         {/* Study Mode Toggle */}
-        <div className="h-12 border-b border-border bg-card px-4 flex items-center gap-2">
-          <span className="text-sm text-muted-foreground mr-2">Study Mode:</span>
-          <div className="flex rounded-lg bg-muted p-1">
-            {[
-              { key: "read", label: "Read", icon: Eye },
-              { key: "focus", label: "Focus", icon: Target },
-              { key: "review", label: "Review", icon: RotateCcw },
-            ].map(({ key, label, icon: Icon }) => (
-              <Button
-                key={key}
-                variant={studyMode === key ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setStudyMode(key as "read" | "focus" | "review")}
-                className="gap-1 h-8"
-              >
-                <Icon className="w-3 h-3" />
-                {label}
-              </Button>
-            ))}
+        <div className="h-12 border-b border-border bg-card px-4 flex items-center gap-2 justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground mr-2">Study Mode:</span>
+            <div className="flex rounded-lg bg-muted p-1">
+              {[
+                { key: "read", label: "Read", icon: Eye },
+                { key: "focus", label: "Focus", icon: Target },
+                { key: "review", label: "Review", icon: RotateCcw },
+              ].map(({ key, label, icon: Icon }) => (
+                <Button
+                  key={key}
+                  variant={studyMode === key ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setStudyMode(key as "read" | "focus" | "review")}
+                  className="gap-1 h-8"
+                >
+                  <Icon className="w-3 h-3" />
+                  {label}
+                </Button>
+              ))}
+            </div>
           </div>
+          
+          {/* Study Status Indicator */}
+          {studyStatus && (
+            <div className="flex items-center gap-2">
+              {studyStatus.is_indexed && (
+                <Badge variant="default" className="gap-1">
+                  <Lightbulb className="w-3 h-3" />
+                  Ready for AI Study
+                </Badge>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Document Display - PDF Viewer with react-pdf */}
@@ -489,8 +531,8 @@ const StudyMaterialContent = () => {
       </div>
 
       {/* Study Tools - Right Side */}
-      <div className="w-[480px] flex flex-col bg-background border-l border-border overflow-hidden">
-        <Tabs defaultValue="chat" className="flex-1 flex flex-col overflow-hidden">
+      <div className="w-[480px] flex flex-col bg-background border-l border-border h-screen">
+        <Tabs defaultValue="chat" className="flex-1 flex flex-col h-full">
           <TabsList className="w-full justify-start rounded-none border-b h-14 bg-card px-4">
             <TabsTrigger value="chat" className="gap-2">
               <MessageSquare className="w-4 h-4" />
@@ -514,365 +556,52 @@ const StudyMaterialContent = () => {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="chat" className="flex-1 flex flex-col mt-0 p-0 overflow-hidden">
-            {/* Chat Header */}
-            <div className="px-6 py-4 border-b border-border bg-muted/30 shrink-0">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold">Study Assistant</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Ask me anything about this material
-                  </p>
-                </div>
-                <Button variant="ghost" size="icon">
-                  <Settings className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Chat Messages */}
-            <ScrollArea className="flex-1 p-6">
-              <div className="space-y-6">
-                {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={`flex gap-3 ${message.isUser ? "flex-row-reverse" : ""}`}
-                  >
-                    <Avatar className="w-8 h-8 shrink-0">
-                      <AvatarFallback
-                        className={
-                          message.isUser
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-accent"
-                        }
-                      >
-                        {message.isUser ? "You" : "AI"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className={`flex-1 ${message.isUser ? "text-right" : ""}`}>
-                      <div
-                        className={`inline-block max-w-[85%] rounded-2xl px-4 py-3 ${
-                          message.isUser
-                            ? "bg-primary text-primary-foreground rounded-br-sm"
-                            : "bg-card border border-border rounded-bl-sm"
-                        }`}
-                      >
-                        <div className="flex items-start gap-2">
-                          {!message.isUser && getMessageIcon(message.type)}
-                          <p className="text-sm leading-relaxed">{message.content}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 mt-1 px-2">
-                        <p className="text-xs text-muted-foreground">
-                          {message.timestamp.toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                        {message.type === "suggestion" && (
-                          <Badge variant="secondary" className="text-xs">
-                            Tip
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                <div ref={chatEndRef} />
-              </div>
-            </ScrollArea>
-
-            {/* Quick Actions */}
-            <div className="px-6 py-2 border-t border-border bg-muted/30 shrink-0">
-              <div className="flex gap-2 flex-wrap">
-                <Button variant="ghost" size="sm" className="text-xs">
-                  Explain this page
-                </Button>
-                <Button variant="ghost" size="sm" className="text-xs">
-                  Create flashcards
-                </Button>
-                <Button variant="ghost" size="sm" className="text-xs">
-                  Generate quiz
-                </Button>
-              </div>
-            </div>
-
-            {/* Chat Input */}
-            <div className="p-4 border-t border-border bg-card shrink-0">
-              <div className="flex items-end gap-2">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="mb-1"
-                  onClick={() => setIsRecording(!isRecording)}
-                >
-                  <Volume2
-                    className={`w-5 h-5 ${isRecording ? "text-red-500" : ""}`}
-                  />
-                </Button>
-                <div className="flex-1">
-                  <Input
-                    placeholder="Ask anything about this material..."
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    className="resize-none"
-                  />
-                </div>
-                <Button
-                  size="icon"
-                  onClick={handleSendMessage}
-                  disabled={!chatInput.trim()}
-                  className="gradient-primary shadow-glow"
-                >
-                  <Send className="w-5 h-5" />
-                </Button>
-              </div>
-              {isRecording && (
-                <div className="flex items-center gap-2 mt-2 text-red-500">
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                  <p className="text-xs">Recording... Tap to stop</p>
-                </div>
-              )}
-            </div>
+          <TabsContent value="chat" className="flex-1 flex flex-col overflow-hidden">
+            <ChatTab
+              messages={messages}
+              chatInput={chatInput}
+              setChatInput={setChatInput}
+              handleSendMessage={handleSendMessage}
+              handleKeyPress={handleKeyPress}
+              isAsking={isAsking}
+              isRecording={isRecording}
+              setIsRecording={setIsRecording}
+              chatEndRef={chatEndRef}
+              getMessageIcon={getMessageIcon}
+            />
           </TabsContent>
 
-          <TabsContent value="flashcards" className="flex-1 p-6 overflow-hidden">
-            <div className="flex flex-col h-full">
-              <div className="flex items-center justify-between mb-6 shrink-0">
-                <h3 className="font-semibold text-lg">Flashcards</h3>
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">
-                    {currentFlashcard + 1} of {flashcards.length}
-                  </Badge>
-                  <Button variant="ghost" size="icon">
-                    <Shuffle className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex-1 flex flex-col items-center justify-center space-y-6 overflow-hidden">
-                <Card
-                  className="w-full aspect-[3/2] gradient-primary shadow-glow flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
-                  onClick={() => setShowAnswer(!showAnswer)}
-                >
-                  <div className="text-center p-6">
-                    <p className="text-xl font-semibold text-white">
-                      {showAnswer
-                        ? flashcards[currentFlashcard]?.answer
-                        : flashcards[currentFlashcard]?.question}
-                    </p>
-                    <p className="text-sm text-white/80 mt-4">
-                      {showAnswer ? "Click to see question" : "Click to reveal answer"}
-                    </p>
-                  </div>
-                </Card>
-
-                <div className="flex items-center gap-4 shrink-0">
-                  <Button variant="outline" onClick={prevFlashcard}>
-                    <ChevronLeft className="w-4 h-4 mr-1" />
-                    Previous
-                  </Button>
-                  <Button
-                    variant={flashcards[currentFlashcard]?.mastered ? "default" : "outline"}
-                    onClick={() => {
-                      // Toggle mastered status
-                    }}
-                  >
-                    <Heart
-                      className={`w-4 h-4 mr-1 ${
-                        flashcards[currentFlashcard]?.mastered ? "fill-current" : ""
-                      }`}
-                    />
-                    {flashcards[currentFlashcard]?.mastered ? "Mastered" : "Mark as Known"}
-                  </Button>
-                  <Button onClick={nextFlashcard}>
-                    Next
-                    <ChevronRight className="w-4 h-4 ml-1" />
-                  </Button>
-                </div>
-
-                <div className="w-full shrink-0">
-                  <div className="flex items-center justify-between text-sm text-muted-foreground mb-2">
-                    <span>Progress</span>
-                    <span>
-                      {Math.round(((currentFlashcard + 1) / flashcards.length) * 100)}%
-                    </span>
-                  </div>
-                  <Progress
-                    value={((currentFlashcard + 1) / flashcards.length) * 100}
-                    className="h-2"
-                  />
-                </div>
-              </div>
-            </div>
+          <TabsContent value="flashcards" className="flex-1">
+            <FlashcardsTab
+              flashcards={currentFlashcards}
+              currentFlashcard={currentFlashcard}
+              showAnswer={showAnswer}
+              setShowAnswer={setShowAnswer}
+              prevFlashcard={prevFlashcard}
+              nextFlashcard={nextFlashcard}
+              onGenerateFlashcards={() => materialId && generateFlashcardsAPI(materialId, 10)}
+              isGeneratingFlashcards={isGeneratingFlashcards}
+            />
           </TabsContent>
 
-          <TabsContent value="quiz" className="flex-1 p-6 overflow-auto">
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-lg">Quiz Time</h3>
-                <Badge variant="secondary">Question 1 of 5</Badge>
-              </div>
-
-              <Card className="p-6">
-                <h4 className="font-medium mb-4">
-                  What is the main benefit of parallel computing?
-                </h4>
-                <div className="space-y-3">
-                  {[
-                    "Faster execution of tasks",
-                    "Lower hardware costs",
-                    "Easier programming",
-                    "Better security",
-                  ].map((option, i) => (
-                    <Button
-                      key={i}
-                      variant="outline"
-                      className="w-full justify-start text-left h-auto p-4 hover:bg-primary/10"
-                    >
-                      <span className="mr-3 font-medium">{String.fromCharCode(65 + i)}.</span>
-                      {option}
-                    </Button>
-                  ))}
-                </div>
-              </Card>
-
-              <div className="flex justify-between">
-                <Button variant="ghost">
-                  <SkipBack className="w-4 h-4 mr-1" />
-                  Previous
-                </Button>
-                <Button>
-                  Next
-                  <SkipForward className="w-4 h-4 ml-1" />
-                </Button>
-              </div>
-            </div>
+          <TabsContent value="quiz" className="flex-1">
+            <QuizTab
+              quiz={currentQuiz}
+              isGeneratingQuiz={isGeneratingQuiz}
+              onGenerateQuiz={() => materialId && generateQuizAPI(materialId, 10, 'medium')}
+            />
           </TabsContent>
 
-          <TabsContent value="summary" className="flex-1 p-6 overflow-auto">
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-lg">Study Notes</h3>
-                <Button variant="ghost" size="sm">
-                  <Plus className="w-4 h-4 mr-1" />
-                  Add Note
-                </Button>
-              </div>
-
-              <div className="space-y-4">
-                <Card className="p-4 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900">
-                  <div className="flex items-start gap-3">
-                    <Target className="w-5 h-5 text-blue-600 mt-0.5" />
-                    <div className="flex-1">
-                      <h4 className="font-medium mb-2">Key Concepts</h4>
-                      <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                        <li>Parallel computing enables simultaneous processing</li>
-                        <li>Improves performance for large-scale computations</li>
-                        <li>Requires understanding of synchronization</li>
-                      </ul>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card className="p-4 bg-gradient-to-r from-green-50 to-green-100 dark:from-green-950 dark:to-green-900">
-                  <div className="flex items-start gap-3">
-                    <TrendingUp className="w-5 h-5 text-green-600 mt-0.5" />
-                    <div className="flex-1">
-                      <h4 className="font-medium mb-2">Performance Benefits</h4>
-                      <p className="text-sm text-muted-foreground">
-                        Parallel computing can significantly reduce execution time for
-                        computationally intensive tasks.
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-            </div>
+          <TabsContent value="summary" className="flex-1">
+            <NotesTab
+              notes={currentNotes?.notes || ''}
+              isGeneratingNotes={isGeneratingNotes}
+              onGenerateNotes={() => materialId && generateNotes(materialId)}
+            />
           </TabsContent>
 
-          <TabsContent value="podcast" className="flex-1 p-6 overflow-hidden">
-            <div className="flex flex-col h-full">
-              <div className="flex items-center justify-between mb-6 shrink-0">
-                <h3 className="font-semibold text-lg">AI Podcast</h3>
-                <Badge variant="secondary">12:34</Badge>
-              </div>
-              
-              {isGeneratingPodcast ? (
-                <div className="flex-1 flex flex-col items-center justify-center space-y-6">
-                  <div className="w-40 h-40 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center relative">
-                    <Podcast className="w-20 h-20 text-primary animate-pulse" />
-                    <div className="absolute inset-0 rounded-full border-4 border-primary/30 animate-spin" />
-                  </div>
-                  <div className="text-center space-y-2">
-                    <h4 className="font-semibold text-lg">Generating Podcast...</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Creating an AI-generated discussion about this material
-                    </p>
-                  </div>
-                  <Progress value={60} className="w-64 h-2" />
-                </div>
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center space-y-8 overflow-hidden">
-                  <div className="w-40 h-40 rounded-full gradient-primary shadow-glow flex items-center justify-center relative">
-                    <Podcast className="w-20 h-20 text-white" />
-                    {audioPlaying && (
-                      <div className="absolute inset-0 rounded-full border-4 border-white/30 animate-ping" />
-                    )}
-                  </div>
-
-                  <div className="text-center space-y-2">
-                    <h4 className="font-semibold text-lg">Parallel Computing Discussion</h4>
-                    <p className="text-sm text-muted-foreground">
-                      AI-generated podcast conversation about this material
-                    </p>
-                  </div>
-
-                  <div className="w-full space-y-4 shrink-0">
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm text-muted-foreground">2:15</span>
-                      <Slider value={[audioProgress]} max={100} className="flex-1" />
-                      <span className="text-sm text-muted-foreground">12:34</span>
-                    </div>
-
-                    <div className="flex items-center justify-center gap-4">
-                      <Button variant="ghost" size="icon">
-                        <SkipBack className="w-5 h-5" />
-                      </Button>
-                      <Button
-                        size="lg"
-                        className="gradient-primary shadow-glow rounded-full w-16 h-16"
-                        onClick={toggleAudio}
-                      >
-                        {audioPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
-                      </Button>
-                      <Button variant="ghost" size="icon">
-                        <SkipForward className="w-5 h-5" />
-                      </Button>
-                    </div>
-
-                    <div className="flex gap-2 shrink-0">
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={generatePodcast}
-                        className="gap-2"
-                      >
-                        <Podcast className="w-4 h-4" />
-                        Generate New Podcast
-                      </Button>
-                      <Button variant="ghost" size="icon">
-                        <Download className="w-4 h-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon">
-                        <Share2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+          <TabsContent value="podcast" className="flex-1">
+            <PodcastTab />
           </TabsContent>
         </Tabs>
       </div>
