@@ -108,7 +108,6 @@ async def websocket_endpoint(
     Located at root level (/ws/) instead of /api/v1/ for simplicity and convention.
     """
     try:
-        logger.info(f"WebSocket connection initiated for user: {user_id}, audio: {is_audio}")
         await adk_service.handle_websocket(websocket, user_id, is_audio)
     except Exception as e:
         logger.error(f"WebSocket error for user {user_id}: {str(e)}")
