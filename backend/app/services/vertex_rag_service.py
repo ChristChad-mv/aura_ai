@@ -279,3 +279,4 @@ class VertexRAGService:
         except Exception as e:
             logger.error(f"❌ Erreur stats corpus: {e}")
             return {"error": str(e), "available": False}
+        
