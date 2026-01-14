@@ -2,7 +2,6 @@ from typing import List, Union, Optional
 from pydantic_settings import BaseSettings
 from pydantic import Field
 
-
 class Settings(BaseSettings):
     """
     Application settings.
@@ -13,13 +12,14 @@ class Settings(BaseSettings):
     APP_NAME: str = "Aura AI Assistant"
     API_V1_STR: str = "/api/v1"
     DEBUG: bool = Field(False, env="DEBUG")
+    API_BASE_URL: str = "http://localhost:8000"
     
     # Environment detection
     ENVIRONMENT: str = Field("development", env="ENVIRONMENT")  # development, staging, production
     
     # CORS settings
     BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173"]
-    FRONTEND_URL: str = Field("http://localhost:5173", env="FRONTEND_URL")
+    FRONTEND_URL: str = Field("http://localhost:8080", env="FRONTEND_URL")
     
     # Cookie security settings (auto-detected based on environment)
     @property
@@ -41,14 +41,28 @@ class Settings(BaseSettings):
     # Supabase settings
     SUPABASE_URL: str = Field("", env="SUPABASE_URL")
     SUPABASE_KEY: str = Field("", env="SUPABASE_KEY")
+
+    # OAuth settings - Modifié pour correspondre aux variables dans .env
+    OAUTH_CLIENT_ID_GOOGLE: str = Field("", env="CLIENT_ID_GOOGLE")
+    OAUTH_CLIENT_SECRET_GOOGLE: str = Field("", env="CLIENT_SECRET_GOOGLE")
     
     # Service integration settings
     SERVICE_VALIDATION_ENABLED: bool = Field(True, env="SERVICE_VALIDATION_ENABLED")
     SERVICE_VALIDATION_CACHE_TTL: int = Field(300, env="SERVICE_VALIDATION_CACHE_TTL")  # 5 minutes in seconds
     
+    # Ajout des variables supplémentaires mentionnées dans l'erreur
+    GOOGLE_API_KEY: Optional[str] = None
+    GOOGLE_GENAI_USE_VERTEXAI: Optional[bool] = None
+    GOOGLE_CLOUD_PROJECT: Optional[str] = None
+    GOOGLE_CLOUD_LOCATION: Optional[str] = None
+    AGENT_NAME: Optional[str] = None
+    GOOGLE_CLOUD_STAGING_BUCKET: Optional[str] = None
+    DATABASE_URL: Optional[str] = None
+    
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"  # Permettre les variables supplémentaires
 
 
 settings = Settings()
