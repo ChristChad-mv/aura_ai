@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from typing import Optional
-import httpx, json
+import httpx, json, logging
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from ....core.config import settings
@@ -9,6 +10,7 @@ from ....db.database_service import get_db_session
 from ....schemas.oauth import OAuthCallback
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 async def exchange_code_for_tokens(service: str, code: str, redirect_uri: str, db: AsyncSession):
     """Échange le code d'autorisation contre des tokens d'accès"""
@@ -29,9 +31,11 @@ async def exchange_code_for_tokens(service: str, code: str, redirect_uri: str, d
     
     # Déterminer les identifiants OAuth à utiliser
     # Pour les services Google (gmail, google_calendar, google_drive), utiliser les mêmes identifiants
+    # ✅ SÉCURITÉ : Toujours utiliser les variables d'environnement
     if service in ["gmail", "google_calendar", "google_drive"]:
-        client_id = "458038626505-fna87svdc8v2nb6a983s40vfod1iovq9.apps.googleusercontent.com"
-        client_secret = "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"
+        # Tous les services Google utilisent les mêmes credentials OAuth
+        client_id = settings.OAUTH_CLIENT_ID_GOOGLE
+        client_secret = settings.OAUTH_CLIENT_SECRET_GOOGLE
     else:
         # Pour les autres services, utiliser le format dynamique
         try:
@@ -42,6 +46,13 @@ async def exchange_code_for_tokens(service: str, code: str, redirect_uri: str, d
                 status_code=500,
                 detail=f"OAuth credentials not configured for service: {service}"
             )
+    
+    # Vérifier que les credentials sont bien configurés
+    if not client_id or not client_secret:
+        raise HTTPException(
+            status_code=500,
+            detail=f"OAuth credentials missing for service: {service}. Please check environment variables."
+        )
 
     data = {
         "client_id": client_id,
@@ -120,14 +131,16 @@ async def oauth_callback_get(
 
 async def process_oauth_callback(service: str, callback_data: OAuthCallback, current_user, db: AsyncSession):
     """Fonction commune pour traiter les callbacks OAuth"""
+    from fastapi.responses import RedirectResponse
+    
     try:
         # Vérifier l'état pour la sécurité seulement si le state est présent
         if callback_data.state and callback_data.stored_state:
             if callback_data.stored_state != callback_data.state:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Invalid state parameter"
-                )
+                # Rediriger vers l'erreur au lieu de lever une exception
+                frontend_url = settings.FRONTEND_URL or "http://localhost:8080"
+                error_url = f"{frontend_url}/auth/error?message=Invalid+state+parameter"
+                return RedirectResponse(url=error_url)
 
         # Échanger le code contre des tokens
         tokens = await exchange_code_for_tokens(
@@ -138,7 +151,6 @@ async def process_oauth_callback(service: str, callback_data: OAuthCallback, cur
         )
 
         import datetime
-        from fastapi.responses import RedirectResponse
 
         expires_in_seconds = tokens.get("expires_in")
         token_expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=expires_in_seconds)
@@ -206,6 +218,6 @@ async def revoke_google_token(token: str):
     )
 
     if response.status_code >= 400:
-      print(f"Error when revoking {response.text}")
+      logger.warning(f"Error when revoking token: {response.text}")
 
     return True
