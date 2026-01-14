@@ -147,15 +147,57 @@ export function ChatInput({
             </div>
           )}
           
-          {/* Text input */}
-          <Input
-            ref={inputRef}
+          {/* Multiline text input */}
+          <textarea
+            ref={inputRef as React.RefObject<HTMLTextAreaElement>}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={onKeyDown}
+            onChange={e => {
+              setInputText(e.target.value);
+              // Auto-resize
+              const el = e.target as HTMLTextAreaElement;
+              el.style.height = 'auto';
+              el.style.height = Math.min(el.scrollHeight, 3 * 24) + 'px'; // 3 lignes max (24px env. par ligne)
+            }}
+            onKeyDown={e => {
+              // Tab+Entrée = retour à la ligne
+              if (e.key === 'Enter' && e.shiftKey) {
+                e.preventDefault();
+                const target = e.target as HTMLTextAreaElement;
+                const start = target.selectionStart;
+                const end = target.selectionEnd;
+                setInputText(
+                  inputText.substring(0, start) + '\n' + inputText.substring(end)
+                );
+                // Remettre le curseur après le saut de ligne
+                setTimeout(() => {
+                  target.selectionStart = target.selectionEnd = start + 1;
+                }, 0);
+              } else if (e.key === 'Enter' && !e.shiftKey) {
+                // Entrée simple = envoyer
+                e.preventDefault();
+                onSendMessage();
+              } else if (e.key === 'Tab') {
+                // Tab = insérer tabulation
+                e.preventDefault();
+                const target = e.target as HTMLTextAreaElement;
+                const start = target.selectionStart;
+                const end = target.selectionEnd;
+                setInputText(
+                  inputText.substring(0, start) + '\t' + inputText.substring(end)
+                );
+                setTimeout(() => {
+                  target.selectionStart = target.selectionEnd = start + 1;
+                }, 0);
+              }
+              // Autres touches: rien de spécial
+            }}
             placeholder={selectedFile ? `File: ${selectedFile.file.name} - Type message...` : "Ask anything (@ for mentions)"}
-            className="flex-1 border-0 bg-transparent focus:ring-0 focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
+            className="flex-1 border-0 bg-transparent focus:ring-0 focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-500 resize-none min-h-[24px] max-h-[72px] py-1 overflow-hidden"
             disabled={!isConnected || isRecording || !userId}
+            rows={1}
+            style={{ minHeight: 24, maxHeight: 72, overflow: 'hidden' }}
+            spellCheck={true}
+            autoComplete="off"
           />
           
           {/* Voice recording button */}
