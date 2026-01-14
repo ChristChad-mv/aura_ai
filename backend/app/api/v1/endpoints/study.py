@@ -70,6 +70,11 @@ async def generate_flashcards(
     - Utilise Vertex AI RAG + Gemini pour extraire concepts clés
     - Retourne des paires question/réponse
     """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    logger.info(f"🃏 [FLASHCARDS] Request received - file_id: {request.file_id}, user_id: {user.id}, count: {request.count}")
+    
     study_service = StudyService()
     
     result = await study_service.generate_flashcards(
@@ -78,6 +83,8 @@ async def generate_flashcards(
         count=request.count,
         topic=request.topic
     )
+    
+    logger.info(f"🃏 [FLASHCARDS] Result - file processed: {result.get('file_name', 'N/A')}, file_id: {result.get('file_id', 'N/A')}")
     
     return result
 
@@ -94,6 +101,11 @@ async def generate_quiz(
     - Utilise Vertex AI RAG + Gemini pour créer des questions
     - Retourne un quiz avec choix multiples et corrections
     """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    logger.info(f"📋 [QUIZ] Request received - file_id: {request.file_id}, user_id: {user.id}, question_count: {request.question_count}, difficulty: {request.difficulty}")
+    
     study_service = StudyService()
     
     # Valider la difficulté
@@ -109,6 +121,8 @@ async def generate_quiz(
         question_count=request.question_count,
         difficulty=request.difficulty
     )
+    
+    logger.info(f"📋 [QUIZ] Result - file processed: {result.get('file_name', 'N/A')}, file_id: {result.get('file_id', 'N/A')}")
     
     return result
 
