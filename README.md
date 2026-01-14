@@ -87,40 +87,52 @@
 
 ### Backend
 ```
-├── Python 3.10
+├── Python 3.10+
 ├── FastAPI (Web Framework)
 ├── Uvicorn (ASGI Server)
 ├── Pydantic (Data Validation)
 ├── SQLAlchemy (ORM)
-├── Supabase (Database & Auth)
-└── Google Cloud Services
-    ├── Cloud Storage (File Storage)
-    ├── Vertex AI (AI/ML)
-    └── IAM (Authentication)
+└── WebSockets (Real-time Communication)
 ```
 
-### AI & ML
+### Database & Storage
 ```
-AI Agent System:
-├── Google Generative AI (Gemini 1.5 Pro/Flash)
+├── Supabase
+│   ├── PostgreSQL Database
+│   ├── Authentication & JWT
+│   ├── Row Level Security (RLS)
+│   └── Real-time Subscriptions
+│
+└── Google Cloud Storage
+    ├── File Storage (PDFs, Images)
+    ├── Signed URLs
+    └── CORS Configuration
+```
+
+### AI Layer
+```
 ├── Google Agent Development Kit (ADK)
-├── Function Calling & Tool Integration
-└── LangChain (Agent Framework)
-
-RAG Study System:
-├── Vertex AI RAG Engine (europe-west1)
-├── RagCorpora & Vector Embeddings
-├── Document Indexing & Retrieval
-└── Contextual Question Answering
+│   ├── Gemini 2.0 Flash (Agent Model)
+│   ├── Function Calling & Tools
+│   ├── Session Management
+│   └── Audio/Text Modalities
+│
+└── Vertex AI RAG System
+    ├── RAG Engine (europe-west4)
+    ├── Vector Embeddings (text-embedding-004)
+    ├── Document Chunking & Indexing
+    ├── Gemini 2.5 Flash (Generation Model)
+    └── Contextual Retrieval
 ```
 
 ### Infrastructure
 ```
 ├── Google Cloud Run (Backend Hosting)
 ├── Vercel (Frontend Hosting)
-├── Supabase (PostgreSQL Database)
-├── Google Cloud Storage (Object Storage)
-└── Cloud Build (CI/CD)
+└── Google Cloud Platform
+    ├── Cloud Storage
+    ├── Vertex AI
+    └── IAM & Service Accounts
 ```
 
 ---
