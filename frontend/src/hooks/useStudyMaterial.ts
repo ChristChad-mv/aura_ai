@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { config } from '@/lib/config';
 import { useToast } from '@/hooks/use-toast';
+import { Fallback } from '@radix-ui/react-avatar';
 
 /**
  * Types pour le Study Material
@@ -154,11 +155,7 @@ export const useStudyMaterial = () => {
 
       const data: QuestionResponse = await response.json();
       setCurrentAnswer(data);
-      
-      toast({
-        title: 'Answer received',
-        description: 'Your question has been answered',
-      });
+      console.log(data);
       
       return data;
     } catch (error) {
@@ -205,10 +202,7 @@ export const useStudyMaterial = () => {
       const data: NotesResponse = await response.json();
       setCurrentNotes(data);
       
-      toast({
-        title: 'Notes generated',
-        description: 'Study notes have been created',
-      });
+      console.log("Notes generated : ", data);
       
       return data;
     } catch (error) {
@@ -272,10 +266,7 @@ export const useStudyMaterial = () => {
         const flashcards: Flashcard[] = JSON.parse(cleanedJson);
         setCurrentFlashcards(flashcards);
         
-        toast({
-          title: 'Flashcards generated',
-          description: `${flashcards.length} flashcards created`,
-        });
+        console.log(`${flashcards.length} has beed generated.`)
         
         console.log('Parsed flashcards:', flashcards);
         return flashcards;
@@ -346,10 +337,7 @@ export const useStudyMaterial = () => {
         const quiz: QuizQuestion[] = JSON.parse(cleanedJson);
         setCurrentQuiz(quiz);
         
-        toast({
-          title: 'Quiz generated',
-          description: `${quiz.length} questions created`,
-        });
+        console.log("Quiz generated !")
         
         console.log('Parsed quiz:', quiz);
         return quiz;
@@ -399,10 +387,7 @@ export const useStudyMaterial = () => {
 
       const data = await response.json();
       
-      toast({
-        title: 'Document ready',
-        description: data.message || 'Document has been prepared for study',
-      });
+      console.log("Document ready for study");
       
       // Rafraîchir le statut
       await getStudyStatus(fileId);
