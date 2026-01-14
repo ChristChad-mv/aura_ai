@@ -123,7 +123,7 @@ class Settings(BaseSettings):
 
     # Vertex AI RAG settings
     EMBEDDING_MODEL: str = Field("publishers/google/models/text-embedding-005", env="EMBEDDING_MODEL")
-    MODEL_ID: str = Field("gemini-2.5-flash", env="MODEL_ID")
+    MODEL_ID: str = Field("gemini-2.0-flash-exp", env="MODEL_ID")
     
     # =============================================================================
     # HELPER PROPERTIES - Path resolution and convenience methods
