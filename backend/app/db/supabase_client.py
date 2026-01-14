@@ -11,9 +11,10 @@ from dotenv import load_dotenv
 from pathlib import Path
 from supabase import create_client, Client
 
-# Load environment variables from .env file
-env_path = Path(__file__).parents[2] / ".env"
-load_dotenv(dotenv_path=env_path)
+from fastapi import Cookie, HTTPException
+import jwt
+
+load_dotenv()
 
 # Configure logger
 logger = logging.getLogger(__name__)
@@ -21,12 +22,12 @@ logger = logging.getLogger(__name__)
 # Singleton instance of the Supabase client
 _supabase_client: Optional[Client] = None
 
-def get_supabase_client() -> Client:
+def create_supabase_client(anon: bool = False) -> Client:
     """
     Returns a singleton instance of the Supabase client.
     
-    This function initializes the Supabase client if it hasn't been initialized yet,
-    or returns the existing instance if it has.
+    Args:
+        anon: Whether to create an anonymous client (non-singleton)
     
     Returns:
         A Supabase client instance.
@@ -36,7 +37,8 @@ def get_supabase_client() -> Client:
     """
     global _supabase_client
     
-    if _supabase_client is not None:
+    # Return cached client for non-anon requests
+    if not anon and _supabase_client is not None:
         return _supabase_client
         
     supabase_url: str = os.getenv("SUPABASE_URL")
@@ -48,11 +50,49 @@ def get_supabase_client() -> Client:
         raise ValueError(error_msg)
     
     try:
-        _supabase_client = create_client(supabase_url, supabase_key)
-        logger.info("Supabase client initialized successfully")
+        client = create_client(supabase_url, supabase_key)
+        
+        # Only store as singleton if not anonymous
+        if not anon:
+            _supabase_client = client
+            logger.info("Supabase client initialized successfully")
+            
+        return client
     except Exception as e:
         error_msg = f"Failed to initialize Supabase client: {str(e)}"
         logger.error(error_msg)
         raise RuntimeError(error_msg) from e
+
+async def get_current_user(
+    access_token: str = Cookie(None)
+): 
+    """
+    Get the current authenticated user from access token cookie.
+    
+    Args:
+        access_token: JWT access token from HTTP-only cookie
         
-    return _supabase_client
+    Returns:
+        User object if token is valid
+        
+    Raises:
+        HTTPException: If token is missing or invalid
+    """
+    if not access_token: 
+        raise HTTPException(status_code=401, detail="Not authorized")
+    
+    # Get Supabase client properly
+    supabase_client = create_supabase_client()
+    
+    try: 
+        # Use correct Supabase API with proper parameter
+        response = supabase_client.auth.get_user(jwt=access_token)
+        
+        if response.user is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+            
+        return response.user
+        
+    except Exception as e:
+        logger.error(f"Error getting current user: {str(e)}")
+        raise HTTPException(status_code=401, detail="Invalid token")
