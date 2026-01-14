@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -16,14 +16,19 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
+import { useUserInfo } from "@/hooks/useUserInfo";
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
+  const { userInfo, isLoading, updateUserInfo } = useUserInfo();
   
   const [settings, setSettings] = useState({
-    displayName: "User",
-    email: "user@example.com",
+    displayName: "",
+    email: "",
+    firstName: "",
+    lastName: "",
+    phoneNumber: "",
     voiceEnabled: true,
     notifications: true,
     language: "en",
@@ -32,12 +37,71 @@ export default function Settings() {
     analytics: false,
   });
 
-  const handleSettingChange = (key: string, value: any) => {
+  // Charger les données utilisateur quand disponibles
+  useEffect(() => {
+    if (userInfo) {
+      setSettings(prev => ({
+        ...prev,
+        displayName: userInfo.display_name || "",
+        email: userInfo.email || "",
+        firstName: userInfo.first_name || "",
+        lastName: userInfo.last_name || "",
+        phoneNumber: userInfo.phone_number || "",
+        notifications: userInfo.preferences?.notifications ?? true,
+        language: userInfo.preferences?.language || "en",
+      }));
+    }
+  }, [userInfo]);
+
+  const handleSettingChange = async (key: string, value: unknown) => {
     setSettings(prev => ({ ...prev, [key]: value }));
-    toast({
-      title: "Setting Updated",
-      description: "Your preferences have been saved.",
-    });
+    
+    // Si c'est une préférence, on met à jour directement dans Supabase
+    const preferenceKeys = ['notifications', 'language', 'voiceEnabled', 'voiceSpeed', 'autoSave', 'analytics'];
+    
+    if (preferenceKeys.includes(key)) {
+      try {
+        await updateUserInfo({
+          preferences: {
+            ...userInfo?.preferences,
+            [key]: value
+          }
+        });
+        
+        toast({
+          title: "Setting Updated",
+          description: "Your preferences have been saved.",
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to save your preferences. Please try again.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleProfileUpdate = async () => {
+    try {
+      await updateUserInfo({
+        display_name: settings.displayName,
+        first_name: settings.firstName,
+        last_name: settings.lastName,
+        phone_number: settings.phoneNumber,
+      });
+      
+      toast({
+        title: "Profile Updated",
+        description: "Your profile information has been saved.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update your profile. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleExportData = () => {
@@ -81,14 +145,22 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="displayName">Display Name</Label>
+                <Label htmlFor="firstName">First Name</Label>
                 <Input
-                  id="displayName"
-                  value={settings.displayName}
-                  onChange={(e) => handleSettingChange("displayName", e.target.value)}
-                  placeholder="Enter your display name"
+                  id="firstName"
+                  value={settings.firstName}
+                  onChange={(e) => handleSettingChange("firstName", e.target.value)}
+                  placeholder="Enter your first name"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="lastName">Last Name</Label>
+                <Input
+                  id="lastName"
+                  value={settings.lastName}
+                  onChange={(e) => handleSettingChange("lastName", e.target.value)}
+                  placeholder="Enter your last name"
+                />
               <div className="space-y-2">
                 <Label htmlFor="email">Email Address</Label>
                 <Input
@@ -99,6 +171,17 @@ export default function Settings() {
                   placeholder="Enter your email"
                 />
               </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phoneNumber">Phone Number</Label>
+                <Input
+                  id="phoneNumber"
+                  value={settings.phoneNumber}
+                  onChange={(e) => handleSettingChange("phoneNumber", e.target.value)}
+                  placeholder="Enter your phone number"
+                />
+              </div>
+              <Button onClick={handleProfileUpdate}>Save Profile</Button>
             </CardContent>
           </Card>
 

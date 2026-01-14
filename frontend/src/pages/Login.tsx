@@ -5,17 +5,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardContent, CardFooter } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Mic, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { Mic, Eye, EyeOff } from "lucide-react";
+import { useLogin } from "@/hooks/useLogin";
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const { login, loginWithGoogle, isLoading } = useLogin();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Authentication will be handled by Supabase
-    console.log("Login attempt:", { email, password });
+    await login({ email, password });
+  };
+
+  const handleGoogleSignIn = async () => {
+    await loginWithGoogle();
   };
 
   return (
@@ -73,6 +78,7 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
+                  disabled={isLoading}
                   className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
                 />
               </div>
@@ -87,6 +93,7 @@ const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
+                    disabled={isLoading}
                     className="pr-10 transition-all duration-200 focus:ring-2 focus:ring-primary/20"
                   />
                   <Button
@@ -107,8 +114,22 @@ const Login = () => {
                 </Link>
               </div>
               
-              <Button type="submit" className="w-full shadow-glow hover:shadow-lg transition-all duration-300">
-                Sign In
+              <Button 
+                type="submit" 
+                className="w-full shadow-glow hover:shadow-lg transition-all duration-300"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <div className="flex items-center">
+                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Signing in...
+                  </div>
+                ) : (
+                  "Sign In"
+                )}
               </Button>
             </form>
             
@@ -121,7 +142,12 @@ const Login = () => {
               </div>
             </div>
             
-            <Button variant="outline" className="w-full transition-all duration-200 hover:bg-accent/50">
+            <Button 
+              variant="outline" 
+              className="w-full transition-all duration-200 hover:bg-accent/50"
+              onClick={handleGoogleSignIn}
+              disabled={isLoading}
+            >
               <svg className="w-4 h-4 mr-2" viewBox="0 0 24 24">
                 <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
