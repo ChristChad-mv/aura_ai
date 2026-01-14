@@ -8,6 +8,7 @@ import { PrivateRoute } from '@/components/auth/PrivateRoute';
 import { Toaster } from '@/components/ui/toaster';
 import Index from "./pages/Index";
 import Landing from "./pages/Landing";
+import Marketplace from "./pages/Marketplace";
 import Integrations from "./pages/Integrations";
 import Settings from "./pages/Settings";
 import Profile from "./pages/Profile";
@@ -36,6 +37,7 @@ const App = () => (
               </PrivateRoute>
             }>
               <Route index element={<Index />} />
+              <Route path="marketplace" element={<Marketplace />} />
               <Route path="integrations" element={<Integrations />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Settings />} />
