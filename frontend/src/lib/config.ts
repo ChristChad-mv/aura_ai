@@ -1,6 +1,7 @@
 /**
  * Centralized configuration for the Aura AI Frontend Application
  * Manages all environment variables and API endpoints
+ * It should work now...
  */
 
 interface AppConfig {
