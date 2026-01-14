@@ -1,4 +1,4 @@
-import { Search, FileText, Mail, Calendar, File } from "lucide-react";
+import { Search, FileText, Mail, Calendar, File, Music } from "lucide-react";
 import { SimpleLibraryFile } from "@/hooks/useLibrary";
 
 /**
@@ -46,6 +46,13 @@ export const defaultMentionOptions: MentionOption[] = [
     icon: <Calendar className="w-4 h-4" />,
     type: "command",
     value: "@calendar",
+  },
+  {
+    id: "spotify",
+    label: "Spotify",
+    icon: <Music className="w-4 h-4" />,
+    type: "command",
+    value: "@spotify",
   },
 ];
 
