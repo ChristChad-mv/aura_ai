@@ -14,6 +14,7 @@ interface Service {
   auth_url: string;
   category: string;
   default_scopes: string[]; // ← Changer unknown[] en string[]
+  integration_status: 'active' | 'inactive' | null;
 }
 
 // Type simple qui correspond exactement à ce que retourne get_user_integrations
@@ -59,8 +60,12 @@ export const useIntegrations = () => {
 
   // Récupérer les services disponibles
   const fetchServices = useCallback(async () => {
+    if (!user?.id) return;
+    
     try {
-      const response = await supabase.rpc('get_available_services');
+      const response = await supabase.rpc('get_available_services', {
+        p_user_id: user.id
+      });
       const { data, error } = response as SupabaseResponse<Service[]>;
       if (error) throw error;
       setServices(data || []);
@@ -68,7 +73,7 @@ export const useIntegrations = () => {
       console.error('Error fetching services:', err);
       setError('Failed to load services');
     }
-  }, []);
+  }, [user?.id]);
 
   // Récupérer les intégrations de l'utilisateur
   const fetchUserIntegrations = useCallback(async () => {
@@ -116,6 +121,47 @@ export const useIntegrations = () => {
       throw err;
     }
   };
+  
+  // Nouvelle fonction pour désactiver une intégration (mettre is_active à false)
+  const deactivateIntegration = async (integrationId: string) => {
+    return toggleIntegration(integrationId, false);
+  };
+
+  // Nouvelle fonction pour supprimer définitivement une intégration
+  const deleteIntegration = async (integrationId: string) => {
+    if (!user?.id) return;
+
+    try {
+      // Appel à l'API backend pour supprimer l'intégration plutôt qu'une RPC directe
+      const token = await supabase.auth.getSession().then(res => res.data.session?.access_token);
+      
+      if (!token) {
+        throw new Error('Non authentifié');
+      }
+      
+      const apiUrl = import.meta.env.VITE_API_URL || '';
+      const response = await fetch(`${apiUrl}/api/v1/integration/${integrationId}?state=${user.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || 'Échec de la suppression de l\'intégration');
+      }
+
+      // Mettre à jour l'état local en supprimant l'intégration
+      setIntegrations(prev => prev.filter(integration => integration.id !== integrationId));
+      
+      return { success: true };
+    } catch (err) {
+      console.error('Error deleting integration:', err);
+      throw err;
+    }
+  };
 
   // Charger les données au montage du composant
   useEffect(() => {
@@ -151,6 +197,8 @@ export const useIntegrations = () => {
     isLoading,
     error,
     toggleIntegration,
+    deactivateIntegration,
+    deleteIntegration,
     getIntegrationForService,
     isServiceConnected,
     refetch: () => {
