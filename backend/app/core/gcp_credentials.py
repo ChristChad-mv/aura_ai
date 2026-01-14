@@ -2,8 +2,14 @@
 Google Cloud Service Account helper for production deployment.
 
 Gère automatiquement le service account selon l'environnement:
-- LOCAL: Utilise le fichier service-account.json via GOOGLE_APPLICATION_CREDENTIALS
+- DEVELOPMENT: Utilise le fichier service-account.json via GOOGLE_APPLICATION_CREDENTIALS
 - PRODUCTION: Décode GOOGLE_SERVICE_ACCOUNT_KEY_BASE64 et crée un fichier temporaire
+
+This module handles credential loading for all GCP services including:
+- Cloud Storage
+- Vertex AI
+- Cloud Logging
+- Any other GCP service requiring authentication
 """
 
 import os
@@ -24,6 +30,11 @@ def setup_google_credentials() -> Optional[str]:
     """
     Configure les credentials Google Cloud selon l'environnement.
     
+    Priority order:
+    1. Existing GOOGLE_APPLICATION_CREDENTIALS (file path)
+    2. GOOGLE_SERVICE_ACCOUNT_KEY_BASE64 (base64 encoded, for production)
+    3. None (no credentials configured)
+    
     Returns:
         str: Chemin vers le fichier de credentials (ou None si pas configuré)
     """
@@ -31,13 +42,26 @@ def setup_google_credentials() -> Optional[str]:
     
     # Si déjà configuré, retourner le chemin
     if _temp_credentials_file and os.path.exists(_temp_credentials_file):
+        logger.info(f"♻️  Reusing existing credentials configuration: {_temp_credentials_file}")
         return _temp_credentials_file
     
     # CAS 1: Variable d'environnement GOOGLE_APPLICATION_CREDENTIALS existe déjà
-    if settings.GOOGLE_APPLICATION_CREDENTIALS and os.path.exists(settings.GOOGLE_APPLICATION_CREDENTIALS):
-        logger.info(f"✅ Using existing GOOGLE_APPLICATION_CREDENTIALS: {settings.GOOGLE_APPLICATION_CREDENTIALS}")
-        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.GOOGLE_APPLICATION_CREDENTIALS
-        return settings.GOOGLE_APPLICATION_CREDENTIALS
+    if settings.GOOGLE_APPLICATION_CREDENTIALS:
+        credential_path = Path(settings.GOOGLE_APPLICATION_CREDENTIALS)
+        
+        # Handle relative paths from backend root
+        if not credential_path.is_absolute():
+            credential_path = settings.backend_root / credential_path
+        
+        if credential_path.exists():
+            logger.info(f"✅ Using GOOGLE_APPLICATION_CREDENTIALS from .env")
+            logger.info(f"   Path: {credential_path}")
+            logger.info(f"   Environment: {settings.ENVIRONMENT}")
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(credential_path)
+            return str(credential_path)
+        else:
+            logger.error(f"❌ GOOGLE_APPLICATION_CREDENTIALS path does not exist: {credential_path}")
+            logger.error(f"   Please check your .env file configuration")
     
     # CAS 2: Service account encodé en base64 (PRODUCTION)
     if settings.GOOGLE_SERVICE_ACCOUNT_KEY_BASE64:
@@ -48,7 +72,8 @@ def setup_google_credentials() -> Optional[str]:
             decoded_key = base64.b64decode(settings.GOOGLE_SERVICE_ACCOUNT_KEY_BASE64)
             
             # Vérifier que c'est du JSON valide
-            json.loads(decoded_key)
+            service_account_info = json.loads(decoded_key)
+            logger.info(f"   Service Account Email: {service_account_info.get('client_email', 'N/A')}")
             
             # Créer un fichier temporaire
             temp_file = tempfile.NamedTemporaryFile(
@@ -71,11 +96,18 @@ def setup_google_credentials() -> Optional[str]:
             
         except Exception as e:
             logger.error(f"❌ Failed to decode GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: {e}")
+            logger.error(f"   Make sure the base64 string is valid")
             return None
     
     # CAS 3: Aucun credential configuré
-    logger.warning("⚠️ No Google Cloud credentials configured. GCS features will not work.")
-    logger.warning("   Set either GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_SERVICE_ACCOUNT_KEY_BASE64")
+    logger.warning("⚠️  No Google Cloud credentials configured!")
+    logger.warning("   GCS features and Vertex AI will not work.")
+    logger.warning("")
+    logger.warning("   For DEVELOPMENT, set in .env:")
+    logger.warning("   GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json")
+    logger.warning("")
+    logger.warning("   For PRODUCTION, set in .env:")
+    logger.warning("   GOOGLE_SERVICE_ACCOUNT_KEY_BASE64=<base64_encoded_service_account>")
     return None
 
 
