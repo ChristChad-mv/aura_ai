@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { config } from '@/lib/config';
 
@@ -121,6 +121,9 @@ export const useStudyMode = (): UseStudyModeReturn => {
   const [currentFolder, setCurrentFolder] = useState<string | null>(null);
   const [currentFolderInfo, setCurrentFolderInfo] = useState<StudyFolder | null>(null);
   const [studyFolderId, setStudyFolderId] = useState<string | null>(null);
+  
+  // Use ref to track if initial load is done
+  const initialLoadDone = useRef(false);
 
   const API_BASE = config.apiUrl;
 
@@ -187,10 +190,9 @@ export const useStudyMode = (): UseStudyModeReturn => {
         offset: '0',
       });
       
+      // Use explicit subfolderId if provided
       if (subfolderId) {
         params.append('folder_id', subfolderId);
-      } else if (currentFolder) {
-        params.append('folder_id', currentFolder);
       }
 
       const response = await fetch(`${API_BASE}/files/study-files?${params}`, {
@@ -213,7 +215,7 @@ export const useStudyMode = (): UseStudyModeReturn => {
     } finally {
       setLoading(false);
     }
-  }, [user, API_BASE, getAuthHeaders, currentFolder]);
+  }, [user, API_BASE, getAuthHeaders]);
 
   /**
    * Upload a file to Study mode
@@ -652,7 +654,7 @@ export const useStudyMode = (): UseStudyModeReturn => {
    */
   const navigateToSubfolder = useCallback(async (folderId: string | null) => {
     setCurrentFolder(folderId);
-    refreshFiles(folderId || undefined);
+    // Don't call refresh here - will be handled by useEffect watching currentFolder
 
     if (folderId) {
       const folderInfo = await getSubfolderById(folderId);
@@ -660,7 +662,7 @@ export const useStudyMode = (): UseStudyModeReturn => {
     } else {
       setCurrentFolderInfo(null);
     }
-  }, [refreshFiles, getSubfolderById]);
+  }, [getSubfolderById]);
 
   /**
    * Get statistics for Study mode
@@ -716,21 +718,32 @@ export const useStudyMode = (): UseStudyModeReturn => {
     }
   }, [user, API_BASE, getAuthHeaders, folders]);
 
-  // Initialize on mount
+  // Initialize on mount (only once)
   useEffect(() => {
-    if (user) {
+    if (user && !initialLoadDone.current) {
       initializeStudyFolder();
-      refreshFiles();
+      refreshFiles(undefined);
       refreshSubfolders();
+      initialLoadDone.current = true;
     }
-  }, [user, initializeStudyFolder, refreshFiles, refreshSubfolders]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
-  // Refresh stats when folders or files change
+  // Refresh files when currentFolder changes (skip initial mount)
+  useEffect(() => {
+    if (user && initialLoadDone.current && currentFolder !== null) {
+      refreshFiles(currentFolder || undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentFolder]);
+
+  // Refresh stats when folders change
   useEffect(() => {
     if (user && folders.length > 0) {
       getStats();
     }
-  }, [user, folders, getStats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folders.length]); // Only when folder count changes
 
   return {
     files,

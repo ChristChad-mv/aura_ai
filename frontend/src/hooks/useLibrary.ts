@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import supabase from '../../supabaseClient';
 import { config } from '@/lib/config';
@@ -123,6 +123,9 @@ export const useLibrary = (): UseLibraryReturn => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentFolder, setCurrentFolder] = useState<string | null>(null);
   const [currentFolderInfo, setCurrentFolderInfo] = useState<LibraryFolder | null>(null);
+  
+  // Use ref to track if initial load is done
+  const initialLoadDone = useRef(false);
 
   const API_BASE = config.apiUrl;
 
@@ -215,13 +218,9 @@ export const useLibrary = (): UseLibraryReturn => {
         params.append('file_type', fileType);
       }
 
-      if (folderId !== undefined) {
-        params.append('folder_id', folderId === 'root' ? 'root' : folderId);
-      } else if (currentFolder) {
-        params.append('folder_id', currentFolder);
-      } else {
-        params.append('folder_id', 'root');
-      }
+      // Use explicit folderId if provided, otherwise 'root'
+      const targetFolder = folderId !== undefined ? (folderId === 'root' ? 'root' : folderId) : 'root';
+      params.append('folder_id', targetFolder);
 
       const response = await fetch(`${API_BASE}/files?${params}`, {
         method: 'GET',
@@ -243,7 +242,7 @@ export const useLibrary = (): UseLibraryReturn => {
     } finally {
       setLoading(false);
     }
-  }, [user, API_BASE, getAuthHeaders, currentFolder]);
+  }, [user, API_BASE, getAuthHeaders]);
 
   /**
    * Upload a file to Google Cloud Storage
@@ -689,24 +688,35 @@ export const useLibrary = (): UseLibraryReturn => {
    */
   const navigateToFolder = useCallback(async (folderId: string | null) => {
     setCurrentFolder(folderId);
-    refreshFiles(undefined, folderId || 'root');
-    refreshFolders(folderId || undefined);
-
+    // Don't call refresh here - will be handled by useEffect watching currentFolder
+    
     if (folderId) {
       const folderInfo = await getFolderById(folderId);
       setCurrentFolderInfo(folderInfo);
     } else {
       setCurrentFolderInfo(null);
     }
-  }, [refreshFiles, refreshFolders, getFolderById]);
+  }, [getFolderById]);
 
+  // Initial load when user is available
   useEffect(() => {
-    if (user) {
-      refreshFiles();
+    if (user && !initialLoadDone.current) {
+      refreshFiles('', 'root');
       refreshFolders();
       getStats();
+      initialLoadDone.current = true;
     }
-  }, [user, refreshFiles, refreshFolders, getStats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]); // Only run when user changes
+
+  // Refresh files and folders when currentFolder changes (skip initial mount)
+  useEffect(() => {
+    if (user && initialLoadDone.current && currentFolder !== null) {
+      refreshFiles(undefined, currentFolder || 'root');
+      refreshFolders(currentFolder || undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentFolder]); // Only run when currentFolder changes
 
   return {
     files,
