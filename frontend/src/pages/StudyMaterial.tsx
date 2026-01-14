@@ -278,12 +278,12 @@ const StudyMaterialContent = () => {
   };
 
   const nextFlashcard = () => {
-    setCurrentFlashcard((prev) => (prev + 1) % flashcards.length);
+    setCurrentFlashcard((prev) => (prev + 1) % currentFlashcards.length);
     setShowAnswer(false);
   };
 
   const prevFlashcard = () => {
-    setCurrentFlashcard((prev) => (prev - 1 + flashcards.length) % flashcards.length);
+    setCurrentFlashcard((prev) => (prev - 1 + currentFlashcards.length) % currentFlashcards.length);
     setShowAnswer(false);
   };
 
@@ -297,6 +297,11 @@ const StudyMaterialContent = () => {
     setTimeout(() => {
       setIsGeneratingPodcast(false);
     }, 3000);
+  };
+
+  // Synchroniser le numéro de page avec le scroll
+  const handlePageChange = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
   };
 
   const getMessageIcon = (type?: string) => {
@@ -368,35 +373,21 @@ const StudyMaterialContent = () => {
 
             <Separator orientation="vertical" className="h-6" />
 
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                disabled={currentPage <= 1}
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </Button>
-              <span className="text-sm font-medium min-w-[80px] text-center">
-                {currentPage} / {totalPages || '...'}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                disabled={currentPage >= totalPages}
-              >
-                <ChevronRight className="w-5 h-5" />
-              </Button>
-            </div>
-
-            <Separator orientation="vertical" className="h-6" />
-
             {/* Display file name */}
             <div className="flex items-center gap-2 max-w-md">
               <FileText className="w-4 h-4 text-muted-foreground" />
               <span className="text-sm font-medium truncate">{fileData.original_name}</span>
             </div>
+            
+            {/* Study Status Indicator */}
+            {studyStatus && studyStatus.is_indexed && (
+              <div className="flex items-center gap-2">
+                <Badge variant="default" className="gap-1">
+                  <Lightbulb className="w-3 h-3" />
+                  Ready for AI Study
+                </Badge>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -447,45 +438,10 @@ const StudyMaterialContent = () => {
           </div>
         </div>
 
-        {/* Study Mode Toggle */}
-        <div className="h-12 border-b border-border bg-card px-4 flex items-center gap-2 justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground mr-2">Study Mode:</span>
-            <div className="flex rounded-lg bg-muted p-1">
-              {[
-                { key: "read", label: "Read", icon: Eye },
-                { key: "focus", label: "Focus", icon: Target },
-                { key: "review", label: "Review", icon: RotateCcw },
-              ].map(({ key, label, icon: Icon }) => (
-                <Button
-                  key={key}
-                  variant={studyMode === key ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setStudyMode(key as "read" | "focus" | "review")}
-                  className="gap-1 h-8"
-                >
-                  <Icon className="w-3 h-3" />
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </div>
-          
-          {/* Study Status Indicator */}
-          {studyStatus && (
-            <div className="flex items-center gap-2">
-              {studyStatus.is_indexed && (
-                <Badge variant="default" className="gap-1">
-                  <Lightbulb className="w-3 h-3" />
-                  Ready for AI Study
-                </Badge>
-              )}
-            </div>
-          )}
-        </div>
+
 
         {/* Document Display - PDF Viewer with react-pdf */}
-        <div className="flex-1 overflow-auto bg-muted/50 flex items-center justify-center p-8">
+        <div className="flex-1 overflow-hidden bg-muted/50">
           {fileData.mime_type.includes('pdf') && pdfUrl ? (
             <PDFViewer
               fileUrl={pdfUrl}
@@ -493,6 +449,7 @@ const StudyMaterialContent = () => {
               zoom={zoom}
               onLoadSuccess={handlePdfLoadSuccess}
               onLoadError={handlePdfLoadError}
+              onPageChange={handlePageChange}
             />
           ) : (
             <Card className="p-12 text-center">
@@ -525,6 +482,30 @@ const StudyMaterialContent = () => {
             }}
             className="w-20 h-8"
           />
+          
+          {/* Page Navigation Buttons */}
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+              disabled={currentPage <= 1}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-sm font-medium min-w-[60px] text-center">
+              {currentPage} / {totalPages || '...'}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+              disabled={currentPage >= totalPages}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+          
           <Progress value={totalPages > 0 ? (currentPage / totalPages) * 100 : 0} className="w-32 h-2" />
           <span className="text-xs text-muted-foreground">{totalPages > 0 ? `${Math.round((currentPage / totalPages) * 100)}%` : '0%'}</span>
         </div>
