@@ -11,6 +11,8 @@ from datetime import datetime, timedelta
 
 from google.cloud import storage
 from google.cloud.exceptions import NotFound
+from google.auth import compute_engine
+from google.auth.transport import requests as auth_requests
 from PIL import Image
 import fitz  # PyMuPDF pour les PDFs
 
@@ -100,10 +102,7 @@ class GCSService:
             
             # Générer URL signée (valide 24h)
             expiration_time = datetime.utcnow() + timedelta(hours=24)
-            signed_url = blob.generate_signed_url(
-                expiration=expiration_time,  # Utiliser un timestamp absolu
-                method='GET'
-            )
+            signed_url = await self._generate_signed_url(blob, expiration_time)
             
             # Créer thumbnail si c'est une image ou PDF
             thumbnail_url = None
@@ -218,10 +217,7 @@ class GCSService:
             
             # Générer URL signée avec datetime absolu
             expiration_time = datetime.utcnow() + timedelta(days=7)
-            thumb_url = thumb_blob.generate_signed_url(
-                expiration=expiration_time,
-                method='GET'
-            )
+            thumb_url = await self._generate_signed_url(thumb_blob, expiration_time)
             
             return thumb_url, metadata
             
@@ -271,10 +267,7 @@ class GCSService:
                 
                 # Générer URL signée avec datetime absolu
                 expiration_time = datetime.utcnow() + timedelta(days=7)
-                thumb_url = thumb_blob.generate_signed_url(
-                    expiration=expiration_time,
-                    method='GET'
-                )
+                thumb_url = await self._generate_signed_url(thumb_blob, expiration_time)
                 
                 return thumb_url, metadata
             
@@ -297,6 +290,33 @@ class GCSService:
         except Exception as e:
             raise Exception(f"Erreur suppression fichier GCS: {str(e)}")
     
+    async def _generate_signed_url(self, blob, expiration_time: datetime) -> str:
+        """Helper pour générer des URLs signées avec fallback pour Cloud Run"""
+        try:
+            # Essayer d'abord avec les credentials par défaut
+            return blob.generate_signed_url(
+                expiration=expiration_time,
+                method='GET'
+            )
+        except Exception as sign_error:
+            # Si ça échoue (pas de clé privée sur Cloud Run), utiliser le service account
+            if "private key" in str(sign_error).lower():
+                service_account_email = "aura-gcs-service@voice-agent-471312.iam.gserviceaccount.com"
+                credentials = compute_engine.IDTokenCredentials(
+                    auth_requests.Request(),
+                    "",
+                    service_account_email=service_account_email
+                )
+                
+                return blob.generate_signed_url(
+                    expiration=expiration_time,
+                    method='GET',
+                    service_account_email=service_account_email,
+                    credentials=credentials
+                )
+            else:
+                raise sign_error
+    
     async def refresh_signed_url(self, gcs_path: str, expiration_hours: int = 24) -> str:
         """Rafraîchit l'URL signée d'un fichier"""
         try:
@@ -304,9 +324,7 @@ class GCSService:
             blob = self.bucket.blob(path)
             
             expiration_time = datetime.utcnow() + timedelta(hours=expiration_hours)
-            return blob.generate_signed_url(
-                expiration=expiration_time,  # Utiliser un timestamp absolu
-                method='GET'
-            )
+            return await self._generate_signed_url(blob, expiration_time)
+                    
         except Exception as e:
             raise Exception(f"Erreur rafraîchissement URL: {str(e)}")
