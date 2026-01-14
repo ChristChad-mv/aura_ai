@@ -43,20 +43,27 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-# Environments
+# Environments - All .env files at any level
 .env
+.env.*
+*.env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Specific .env files
+frontend/.env
+backend/.env
+backend/app/aura_ai_agent/.env
+
+# Virtual environments
 .venv
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
-
-./frontend/.env
 
 # mypy
 .mypy_cache/
@@ -90,4 +97,4 @@ pids
 .Spotlight-V100
 .Trashes
 ehthumbs.db
-Thumbs.db
+Thumbs.dbbackend/service-account.json
