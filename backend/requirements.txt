@@ -51,3 +51,5 @@ supabase==2.18.1
 email-validator==2.3.0
 
 pyjwt==2.10.1
+
+redis==6.4.0
