@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import AsyncIterable
 
 from dotenv import load_dotenv
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 from google.adk.agents import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig
 from google.adk.events.event import Event
@@ -43,6 +43,65 @@ class ADKService:
         """Initialize the ADK service with session management."""
         self.app_name = "Aura AI Assistant"
         self.session_service = InMemorySessionService()
+
+    async def handle_websocket(self, websocket: WebSocket, user_id: str, is_audio: bool = False):
+        """
+        Gère la connexion WebSocket pour un utilisateur.
+        
+        Cette méthode:
+        1. Accepte la connexion WebSocket
+        2. Démarre une session agent
+        3. Configure la communication bidirectionnelle
+        4. Gère la déconnexion et le nettoyage des ressources
+        
+        Args:
+            websocket (WebSocket): La connexion WebSocket
+            user_id (str): L'identifiant de l'utilisateur
+            is_audio (bool): Si True, active le mode audio
+        """
+        await websocket.accept()
+
+        # Parse is_audio from query param if provided as string
+        if isinstance(is_audio, str):
+            is_audio = is_audio.lower() == "true"
+
+        # Démarrer la session agent
+        live_events, live_request_queue = await self.start_agent_session(user_id, is_audio)
+
+        try:
+            # Créer les tâches pour la communication bidirectionnelle
+            agent_to_client_task = asyncio.create_task(
+                self.agent_to_client_messaging(websocket, live_events)
+            )
+            client_to_agent_task = asyncio.create_task(
+                self.client_to_agent_messaging(websocket, live_request_queue)
+            )
+
+            # Attendre qu'une des tâches se termine (généralement lors de la déconnexion)
+            done, pending = await asyncio.wait(
+                {agent_to_client_task, client_to_agent_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+
+            # Nettoyer les tâches en attente
+            for task in pending:
+                task.cancel()
+
+            # Gérer les exceptions des tâches terminées
+            for task in done:
+                if task.exception():
+                    raise task.exception()
+
+        except WebSocketDisconnect:
+            # Gérer la déconnexion normale du client
+            pass
+        except Exception as e:
+            # Gérer les erreurs inattendues
+            print(f"Error in websocket handling for user {user_id}: {str(e)}")
+        finally:
+            # Nettoyer les ressources
+            if live_request_queue:
+                live_request_queue.close()
 
     async def start_agent_session(self, user_id: str, is_audio: bool = False):
         """
