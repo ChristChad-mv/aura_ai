@@ -8,7 +8,8 @@ import {
   Sun,
   Sparkles,
   User,
-  Store
+  Store,
+  FolderOpen
 } from "lucide-react";
 import {
   Sidebar,
@@ -28,6 +29,11 @@ const navigationItems = [
     title: "Chat",
     url: "/",
     icon: MessageCircle,
+  },
+  {
+    title: "Library",
+    url: "/library", 
+    icon: FolderOpen,
   },
   {
     title: "Marketplace", 
