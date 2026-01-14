@@ -82,6 +82,7 @@ interface UseLibraryReturn {
   moveFileToFolder: (fileId: string, folderId: string | null) => Promise<boolean>;
   refreshFiles: (fileType?: string, folderId?: string) => Promise<void>;
   getAllUserFiles: () => Promise<SimpleLibraryFile[]>;
+  getFileById: (fileId: string) => Promise<LibraryFile | null>;
   
   createFolder: (name: string, description?: string, parentFolderId?: string) => Promise<boolean>;
   deleteFolder: (folderId: string) => Promise<boolean>;
@@ -650,6 +651,46 @@ export const useLibrary = (): UseLibraryReturn => {
   }, [user, API_BASE, getAuthHeaders]);
 
   /**
+   * Get file details by ID
+   * Retrieves full metadata for a specific file
+   * 
+   * @param fileId - Unique identifier of the file
+   * @returns File object with all metadata, or null if not found
+   * 
+   * @example
+   * const file = await getFileById('123-456-789')
+   * if (file) {
+   *   console.log(file.original_name, file.gcs_url)
+   * }
+   */
+  const getFileById = useCallback(async (fileId: string): Promise<LibraryFile | null> => {
+    if (!user) {
+      console.warn('getFileById: User not authenticated');
+      return null;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/files/${fileId}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        console.error(`getFileById: Failed to fetch file ${fileId}`);
+        return null;
+      }
+
+      const file = await response.json();
+      return file;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      console.error('getFileById: Error:', errorMessage);
+      return null;
+    }
+  }, [user, API_BASE, getAuthHeaders]);
+
+  /**
    * Navigate to a specific folder
    * Updates current folder state and refreshes files/folders
    * 
@@ -691,6 +732,7 @@ export const useLibrary = (): UseLibraryReturn => {
     moveFileToFolder,
     refreshFiles,
     getAllUserFiles,
+    getFileById,
     createFolder,
     deleteFolder,
     renameFolder,
