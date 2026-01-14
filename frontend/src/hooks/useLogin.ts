@@ -3,9 +3,6 @@ import { useToast } from './use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
-// useLogin: Hook for handling user login and Google login
-// All comments are in English and code is cleaned up for readability
-
 interface LoginCredentials {
   email: string;
   password: string;
@@ -29,12 +26,14 @@ export const useLogin = () => {
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password,
-        })
+        }),
+        credentials: 'include', // Ajouter cette option pour envoyer et recevoir les cookies
       });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Login failed');
-
+      
+      // Ajouter cet appel pour mettre à jour l'état d'authentification
       await refetchUser();
       
       toast({
@@ -61,7 +60,6 @@ export const useLogin = () => {
       setIsLoading(false);
     }
   };
-
 
   // Login with Google OAuth
   const loginWithGoogle = async () => {

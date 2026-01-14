@@ -11,9 +11,13 @@ interface AuthContextType {
   isAuthenticated: boolean;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
-  refetchUser: () => Promise<void>;}
+  refetchUser: () => Promise<void>;
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Create a storage key for session persistence
+const AUTH_STORAGE_KEY = 'aura_auth_state';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -33,14 +37,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!response.ok) {
         setIsAuthenticated(false);
         setUser(null);
+        // Clear local storage on failed refresh
+        localStorage.removeItem(AUTH_STORAGE_KEY);
         return false;
       }
       
+      // Store authentication state in localStorage upon successful refresh
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ isAuthenticated: true }));
       return true;
     } catch (error) {
       console.error('Failed to refresh token:', error);
       setIsAuthenticated(false);
       setUser(null);
+      // Clear local storage on error
+      localStorage.removeItem(AUTH_STORAGE_KEY);
       return false;
     }
   }, []);
@@ -66,6 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           setUser(null);
           setIsAuthenticated(false);
+          // Clear local storage on unauthorized
+          localStorage.removeItem(AUTH_STORAGE_KEY);
           return;
         }
         throw new Error('Failed to fetch user information');
@@ -74,34 +86,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userData = await response.json();
       setUser(userData);
       setIsAuthenticated(true);
+      // Store authentication state in localStorage
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ isAuthenticated: true }));
     } catch (err) {
-      // Éviter d'afficher un toast d'erreur pour les vérifications silencieuses
       console.error("Failed to get user info:", err);
       setUser(null);
       setIsAuthenticated(false);
+      // Clear local storage on error
+      localStorage.removeItem(AUTH_STORAGE_KEY);
     }
   }, [refreshSession]);
 
-  // Vérifier seulement si des cookies d'authentification existent au chargement
+  // Check authentication status when the component mounts
   useEffect(() => {
-    const checkCookies = () => {
-      // Vérification simple des cookies sans faire d'appel API
-      const hasCookies = document.cookie.includes('access_token') || 
-                         document.cookie.includes('refresh_token');
+    const checkAuthStatus = async () => {
+      // First check localStorage for a previously authenticated session
+      const storedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
+      const wasAuthenticated = storedAuth ? JSON.parse(storedAuth).isAuthenticated : false;
       
-      // Si aucun cookie, pas besoin d'essayer de récupérer la session
-      if (!hasCookies) {
-        setLoading(false);
-        return;
+      // Check for cookies
+      const hasCookies = document.cookie.includes('access_token') || 
+                        document.cookie.includes('refresh_token');
+      
+      // If we have either localStorage auth or cookies, try to restore the session
+      if (wasAuthenticated || hasCookies) {
+        try {
+          await refetchUser();
+        } catch (error) {
+          console.error("Failed to restore session:", error);
+          // Clear local storage if session restoration fails
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+        }
       }
       
-      // Si des cookies existent, alors essayer de récupérer la session
-      refetchUser().finally(() => {
-        setLoading(false);
-      });
+      setLoading(false);
     };
     
-    checkCookies();
+    checkAuthStatus();
   }, [refetchUser]);
 
   // Set up a token refresh interval - refresh every 45 minutes to stay ahead of the 1 hour expiration
@@ -124,6 +145,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       setUser(null);
       setIsAuthenticated(false);
+      // Clear localStorage on signout
+      localStorage.removeItem(AUTH_STORAGE_KEY);
       navigate('/login');
       toast({
         title: "Logged out", 
@@ -133,12 +156,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Auth error:', error);
       toast({
         title: "Authentication Error",
-        description: error.message,
+        description: "An error occurred while signing out.",
         variant: "destructive",
       });
       // Still clear user state on error
       setUser(null);
       setIsAuthenticated(false);
+      localStorage.removeItem(AUTH_STORAGE_KEY);
     }
   };
 
