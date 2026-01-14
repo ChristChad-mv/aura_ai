@@ -299,20 +299,24 @@ export const useChatSocket = (userId: string | null) => {
   }, [switchMode]);
 
   // Specific function for sending a text message
-  const sendTextMessage = useCallback((text: string) => {
+  const sendTextMessage = useCallback((text: string, displayText?: string) => {
     if (text.trim().length === 0) return;
+
+    // ✅ Utiliser displayText pour l'UI si fourni, sinon utiliser text
+    const messageToDisplay = displayText || text;
 
     const userMessage: ChatMessage = {
       id: `user_${Date.now()}`,
       sender: 'user',
-      text,
+      text: messageToDisplay, // ✅ Afficher la version "propre" à l'utilisateur
     };
     setMessages(prev => [...prev, userMessage]);
     streamingMessageRef.current = null;
 
+    // ✅ Envoyer la version avec gcs_path au WebSocket
     sendData({
       mime_type: "text/plain",
-      data: text,
+      data: text, // ✅ Version complète avec gcs_path pour l'agent
     });
   }, [sendData]);
 
