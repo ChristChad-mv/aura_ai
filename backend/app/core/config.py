@@ -90,6 +90,11 @@ class Settings(BaseSettings):
 
     GOOGLE_TOKEN_URI: str = Field("https://oauth2.googleapis.com/token", env="GOOGLE_TOKEN_URI")
     
+    # OAuth settings - Spotify
+    OAUTH_CLIENT_ID_SPOTIFY: Optional[str] = Field(None, env="OAUTH_CLIENT_ID_SPOTIFY")
+    OAUTH_CLIENT_SECRET_SPOTIFY: Optional[str] = Field(None, env="OAUTH_CLIENT_SECRET_SPOTIFY")
+    SPOTIFY_TOKEN_URI: str = Field("https://accounts.spotify.com/api/token", env="SPOTIFY_TOKEN_URI")
+    
     # Service integration settings
     SERVICE_VALIDATION_ENABLED: bool = Field(True, env="SERVICE_VALIDATION_ENABLED")
     SERVICE_VALIDATION_CACHE_TTL: int = Field(300, env="SERVICE_VALIDATION_CACHE_TTL")  # 5 minutes in seconds
