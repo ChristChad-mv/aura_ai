@@ -2,6 +2,7 @@
 Configuration for ADK Agent Engine Deployment
 
 This file handles all configuration needed to deploy your agent to Google Cloud.
+IMPORTANT: All environment variables are loaded from the backend's main config.
 """
 
 import os
@@ -11,42 +12,29 @@ from pathlib import Path
 import google.auth
 import vertexai
 
-import os
-
-from dotenv import load_dotenv
-
-# Load environment variables (this is redundant if __init__.py is imported first,
-# but included for safety when importing config directly)
-load_dotenv()
-
 # =============================================================================
-# STEP 1: Load Environment Variables
+# IMPORTANT: Import settings from backend's main config
+# This ensures all environment variables are loaded from the same source
 # =============================================================================
-
-
-def load_environment_variables() -> None:
-    """Load environment variables from .env file if it exists."""
-    try:
-        from dotenv import load_dotenv
-
-        env_file = Path(__file__).parent / ".env"
-        if env_file.exists():
-            load_dotenv(env_file)
-            print(f"✅ Loaded environment variables from {env_file}")
-        else:
-            print(f"ℹ️  No .env file found at {env_file}")
-    except ImportError:
-        print("ℹ️  python-dotenv not installed, skipping .env file loading")
-
-
-"""
-Configuration settings for the Vertex AI RAG engine.
-"""
-
-# Google Cloud Project Settings
-PROJECT_ID = "voice-agent-471312"  # Replace with your project ID
-LOCATION = "europe-west4"  # Default location for Vertex AI resources
-RAG_LOCATION = "europe-west4"
+try:
+    from app.core.config import settings
+    
+    # Use backend's settings for Google Cloud configuration
+    PROJECT_ID = settings.GOOGLE_CLOUD_PROJECT or settings.GCP_PROJECT_ID
+    LOCATION = settings.GOOGLE_CLOUD_LOCATION or settings.GCP_LOCATION
+    RAG_LOCATION = LOCATION  # Use same location for RAG
+    
+    print(f"✅ Loaded configuration from backend settings")
+    print(f"   PROJECT_ID: {PROJECT_ID}")
+    print(f"   LOCATION: {LOCATION}")
+    
+except ImportError as e:
+    # Fallback pour développement local si le backend n'est pas disponible
+    print(f"⚠️  Could not import backend settings: {e}")
+    print(f"ℹ️  Using fallback configuration")
+    PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT", "voice-agent-471312")
+    LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "europe-west4")
+    RAG_LOCATION = LOCATION
 
 # GCS Storage Settings
 GCS_DEFAULT_STORAGE_CLASS = "STANDARD"
