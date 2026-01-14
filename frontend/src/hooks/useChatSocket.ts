@@ -33,12 +33,16 @@ export const useChatSocket = (userId: string | null) => {
   const [isConnected, setIsConnected] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
+  const [isAgentTyping, setIsAgentTyping] = useState(false); // For showing typing indicator
   const [isAudioMode, setIsAudioMode] = useState(false); // Track if we're in audio mode
   const ws = useRef<WebSocket | null>(null);
   const streamingMessageRef = useRef<ChatMessage | null>(null);
+  const accumulatedTextRef = useRef<string>(''); // Accumulate text chunks before displaying
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const agentSpeakingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const historyFetchedRef = useRef(false); // Prevent multiple history fetches
+  const lastProcessedChunkRef = useRef<string>(''); // Track last processed chunk to avoid duplicates
+  const messageTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Timeout to finalize streaming message
 
   // Refs for audio playback
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -140,7 +144,30 @@ export const useChatSocket = (userId: string | null) => {
       const receivedMessage: WebSocketMessage = JSON.parse(event.data);
 
       if (receivedMessage.turn_complete) {
+        // Clear the message finalization timeout
+        if (messageTimeoutRef.current) {
+          clearTimeout(messageTimeoutRef.current);
+          messageTimeoutRef.current = null;
+        }
+        
+        // Hide typing indicator first
+        setIsAgentTyping(false);
+        
+        // Finalize any accumulated text as a complete message after indicator fades
+        if (accumulatedTextRef.current) {
+          const finalText = accumulatedTextRef.current;
+          setTimeout(() => {
+            setMessages(prev => [...prev, {
+              id: `agent_${Date.now()}`,
+              sender: 'agent',
+              text: finalText
+            }]);
+            accumulatedTextRef.current = '';
+          }, 300); // Wait for typing indicator to fade out
+        }
+        
         streamingMessageRef.current = null;
+        lastProcessedChunkRef.current = ''; // Reset for next turn
         // Quand le tour est complet, on arrête l'état "agent speaking" après un court délai
         if (agentSpeakingTimerRef.current) {
           clearTimeout(agentSpeakingTimerRef.current);
@@ -199,25 +226,58 @@ export const useChatSocket = (userId: string | null) => {
       // Handle incoming TEXT stream from the agent
       if (receivedMessage.mime_type === 'text/plain' && receivedMessage.data) {
         const newTextPart = receivedMessage.data;
+        console.log('📥 Received text chunk:', newTextPart);
+        
+        // Skip if this is the exact same chunk we just processed
+        if (newTextPart === lastProcessedChunkRef.current) {
+          console.log('⚠️ Duplicate chunk detected, skipping!');
+          return;
+        }
+        
+        lastProcessedChunkRef.current = newTextPart;
 
-        setMessages(prevMessages => {
-          if (streamingMessageRef.current) {
-            const updatedText = streamingMessageRef.current.text + newTextPart;
-            streamingMessageRef.current = { ...streamingMessageRef.current, text: updatedText };
+        // Show "thinking/typing" indicator when receiving chunks
+        setIsAgentSpeaking(true);
+        setIsAgentTyping(true); // Show typing indicator
+
+        // Clear any existing timeout - we got a new chunk
+        if (messageTimeoutRef.current) {
+          clearTimeout(messageTimeoutRef.current);
+        }
+
+        // Just accumulate the text, don't display yet
+        accumulatedTextRef.current += newTextPart;
+        console.log('📝 Accumulated text so far:', accumulatedTextRef.current);
+
+        // Set timeout to finalize message after 1.5 seconds of no new chunks
+        // When timeout triggers, we display the complete accumulated message
+        messageTimeoutRef.current = setTimeout(() => {
+          console.log('✅ Message complete, preparing to display:', accumulatedTextRef.current);
+          
+          const finalText = accumulatedTextRef.current;
+          
+          // First, hide the typing indicator
+          setIsAgentTyping(false);
+          
+          // Then, after a short delay, display the message for smooth transition
+          setTimeout(() => {
+            if (finalText) {
+              setMessages(prev => [...prev, {
+                id: `agent_${Date.now()}`,
+                sender: 'agent',
+                text: finalText
+              }]);
+            }
             
-            return prevMessages.map(msg => 
-              msg.id === streamingMessageRef.current!.id ? streamingMessageRef.current : msg
-            );
-          } else {
-            const newAgentMessage: ChatMessage = {
-              id: `agent_${Date.now()}`,
-              sender: 'agent',
-              text: newTextPart,
-            };
-            streamingMessageRef.current = newAgentMessage;
-            return [...prevMessages, newAgentMessage];
-          }
-        });
+            // Hide agent speaking state
+            setIsAgentSpeaking(false);
+            
+            // Reset for next message
+            accumulatedTextRef.current = '';
+            streamingMessageRef.current = null;
+            lastProcessedChunkRef.current = '';
+          }, 300); // 300ms delay for smooth fade out of typing indicator
+        }, 1500);
       }
     };
 
@@ -227,6 +287,11 @@ export const useChatSocket = (userId: string | null) => {
       // Nettoyage du timer
       if (agentSpeakingTimerRef.current) {
         clearTimeout(agentSpeakingTimerRef.current);
+      }
+      
+      // Nettoyage du timeout de message
+      if (messageTimeoutRef.current) {
+        clearTimeout(messageTimeoutRef.current);
       }
     };
   }, [userId, isAudioEnabled, initializeAudioPlayer, isAudioMode]);
@@ -347,6 +412,7 @@ export const useChatSocket = (userId: string | null) => {
     sendFileMessage,
     sendData, 
     isAgentSpeaking,
+    isAgentTyping, // Export the typing indicator state
     isAudioMode,
     enableAudioMode,
     disableAudioMode,
