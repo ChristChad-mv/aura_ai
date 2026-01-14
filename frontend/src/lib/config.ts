@@ -114,6 +114,7 @@ function getEnvironment(): 'development' | 'staging' | 'production' {
 // Validate environment variables on module load
 validateEnvVars();
 
+
 /**
  * Centralized application configuration
  * All API endpoints and environment variables should be accessed through this object
