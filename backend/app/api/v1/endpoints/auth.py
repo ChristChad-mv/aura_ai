@@ -1,16 +1,29 @@
-from fastapi import APIRouter, HTTPException, Response, Cookie
+import redis
+from fastapi import Request, APIRouter, HTTPException, Response, Cookie, Depends
 from typing import Optional
 from app.schemas.token import Token, UserLogin, UserSignUp
-from app.db.supabase_client import get_supabase_client
+from app.db.supabase_client import create_supabase_client
+from app.core.config import settings
+from app.schemas.oauth import LoginSuccessResponse, SignUpSuccessResponse
 
 router = APIRouter()
-supabase = get_supabase_client()
+
+# Initialize Redis client
+redis_client = redis.Redis(
+    host='localhost', 
+    port=6379, 
+    db=0,
+    decode_responses=True
+)
+MAX_ATTEMPTS = 5
+BLOCK_TIME = 5 * 60
 
 @router.post("/login")
 async def login(
     user_credentials: UserLogin,
-    response: Response
-) -> Token:
+    response: Response,
+    request: Request
+):
     """
     Authenticates a user with email and password.
     
@@ -24,6 +37,27 @@ async def login(
     Raises:
         HTTPException: If authentication fails
     """
+    # Get Supabase client when needed
+    supabase = create_supabase_client()
+
+    email = user_credentials.email
+    ip = request.client.host
+
+    email_key = f"login_attempts:email:{email}"
+    ip_key = f"login_attempts:ip:{ip}"
+
+    if redis_client.exists(f"{email_key}:blocked"):
+        raise HTTPException(
+            status_code=429, 
+            detail="Too many failed login attempts for this email. Please try again later"
+        )
+
+    if redis_client.exists(f"{ip_key}:blocked"):
+        raise HTTPException(
+            status_code=429, 
+            detail="Too many failed login attempts for this IP address. Please try again later"
+        )
+
     try:
         # Authenticate with Supabase
         auth_response = supabase.auth.sign_in_with_password({
@@ -31,40 +65,74 @@ async def login(
             "password": user_credentials.password
         })
 
-        if "error" in auth_response:
+        if hasattr(auth_response, 'error') and auth_response.error:
             raise HTTPException(
                 status_code=401,
                 detail="Invalid credentials"
             )
         
-        # Set secure HTTP-only cookie for refresh token
+        session = auth_response.session
+        
+        # Reset attempts on success
+        redis_client.delete(email_key)
+        redis_client.delete(ip_key)
+        
+        # Set secure HTTP-only cookie for access token (environment-aware)
+        response.set_cookie(
+            key="access_token", 
+            value=session.access_token,
+            httponly=True, 
+            secure=settings.cookie_secure,  # Auto: False in dev, True in prod
+            samesite=settings.cookie_samesite,  # Auto: lax in dev, none in prod
+            max_age=3600
+        )
+        
+        # Set secure HTTP-only cookie for refresh token (environment-aware)
         response.set_cookie(
             key="refresh_token",
-            value=auth_response.session.refresh_token,
+            value=session.refresh_token,
             httponly=True,
-            secure=True,
-            samesite="lax",
+            secure=settings.cookie_secure,  # Auto: False in dev, True in prod
+            samesite=settings.cookie_samesite,  # Auto: lax in dev, none in prod
             max_age=3600 * 24 * 30  # 30 days
         )
 
-        # Return tokens to the client
-        return Token(
-            access_token=auth_response.session.access_token,
-            refresh_token=auth_response.session.refresh_token,
-            token_type="bearer"
+        # Return success response (no tokens in response body for security)
+        return LoginSuccessResponse(
+            message="Successfully logged in", 
+            user_id=session.user.id, 
+            email=session.user.email
         )
 
+    except HTTPException as e:
+        # Re-raise HTTP exceptions
+        raise
     except Exception as e:
+        # Rate limiting on failure
+        email_attempts = redis_client.incr(email_key)
+        ip_attempts = redis_client.incr(ip_key)
+
+        if email_attempts == 1:
+            redis_client.expire(email_key, BLOCK_TIME)
+        if ip_attempts == 1:
+            redis_client.expire(ip_key, BLOCK_TIME)
+
+        if email_attempts >= MAX_ATTEMPTS:
+            redis_client.set(f"{email_key}:blocked", 1, ex=BLOCK_TIME)
+        if ip_attempts >= MAX_ATTEMPTS:
+            redis_client.set(f"{ip_key}:blocked", 1, ex=BLOCK_TIME) 
+
         raise HTTPException(
             status_code=401,
-            detail=str(e)
+            detail="Invalid credentials"
         )
 
 @router.post("/signup")
 async def signup(
     user_data: UserSignUp,
-    response: Response
-) -> Token:
+    response: Response, 
+    request: Request
+):
     """
     Registers a new user and creates their profile.
     
@@ -73,11 +141,23 @@ async def signup(
         response: FastAPI response object to set cookies
         
     Returns:
-        Token: Access and refresh tokens for the authenticated session
+        SignUpSuccessResponse: Success message and status
         
     Raises:
         HTTPException: If registration fails
     """
+    # Get Supabase client when needed
+    supabase = create_supabase_client()
+    
+    ip = request.client.host
+    ip_key = f"signup_attempts:ip:{ip}"
+
+    if redis_client.exists(f"{ip_key}:blocked"):
+        raise HTTPException(
+            status_code=429, 
+            detail="Too many sign up attempts for this IP. Please try again later"
+        )
+
     try:
         # 1. Create user in Supabase Auth
         auth_response = supabase.auth.sign_up({
@@ -85,13 +165,14 @@ async def signup(
             "password": user_data.password
         })
 
-        if "error" in auth_response:
+        if hasattr(auth_response, 'error') and auth_response.error:
             raise HTTPException(
                 status_code=400,
-                detail=auth_response["error"]["message"]
+                detail=str(auth_response.error)
             )
 
         user = auth_response.user
+        session = auth_response.session
 
         # 2. Create user profile with RPC function
         profile_response = supabase.rpc(
@@ -108,40 +189,62 @@ async def signup(
             }
         ).execute()
 
-        if "error" in profile_response:
+        if hasattr(profile_response, 'error') and profile_response.error:
             # If profile creation fails, delete the created user
-            await supabase.auth.admin.delete_user(user.id)
+            supabase.auth.admin.delete_user(user.id)
             raise HTTPException(
                 status_code=400,
-                detail="Failed to create user profile"
+                detail="Unable to create account"
             )
         
-        # Set secure HTTP-only cookie for refresh token
+        # Set secure HTTP-only cookies (environment-aware)
+        response.set_cookie(
+            key="access_token",
+            value=session.access_token,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite=settings.cookie_samesite,
+            max_age=3600
+        )
+
         response.set_cookie(
             key="refresh_token",
-            value=auth_response.session.refresh_token,
+            value=session.refresh_token,
             httponly=True,
-            secure=True,
-            samesite="lax",
+            secure=settings.cookie_secure,
+            samesite=settings.cookie_samesite,
             max_age=3600 * 24 * 30  # 30 days
         )
 
-        # Return tokens to the client
-        return Token(
-            access_token=auth_response.session.access_token,
-            refresh_token=auth_response.session.refresh_token,
-            token_type="bearer"
+        # Reset attempts on success
+        redis_client.delete(ip_key)
+
+        # Return success response (no tokens in response body for security)
+        return SignUpSuccessResponse(
+            message="Successfully signed up", 
+            status=True
         )
 
+    except HTTPException as e:
+        # Re-raise HTTP exceptions
+        raise
     except Exception as e:
+        # Rate limiting on failure
+        ip_attempts = redis_client.incr(ip_key)
+        if ip_attempts == 1:
+            redis_client.expire(ip_key, BLOCK_TIME)
+        if ip_attempts >= MAX_ATTEMPTS:
+            redis_client.set(f"{ip_key}:blocked", 1, ex=BLOCK_TIME)
+
         raise HTTPException(
             status_code=400,
-            detail=str(e)
+            detail=f"Unable to create account: {str(e)}"
         )
 
 @router.post("/logout")
 async def logout(
     response: Response,
+    access_token: Optional[str] = Cookie(None),
     refresh_token: Optional[str] = Cookie(None)
 ) -> dict:
     """
@@ -149,6 +252,7 @@ async def logout(
     
     Args:
         response: FastAPI response object to clear cookies
+        access_token: The access token stored in HTTP-only cookie
         refresh_token: The refresh token stored in HTTP-only cookie
         
     Returns:
@@ -158,21 +262,37 @@ async def logout(
         HTTPException: If logout fails
     """
     try:
-        if refresh_token:
-            # Invalidate Supabase session
-            await supabase.auth.sign_out()
+        # Get Supabase client when needed
+        supabase = create_supabase_client()
         
-        # Delete refresh_token cookie
+        if access_token:
+            # Invalidate Supabase session using access token
+            try:
+                supabase.auth.sign_out()
+            except:
+                # Ignore errors here, we'll clear cookies anyway
+                pass
+        
+        # Clear both cookies
+        response.delete_cookie(
+            key="access_token",
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite=settings.cookie_samesite
+        )
+        
         response.delete_cookie(
             key="refresh_token",
             httponly=True,
-            secure=True,
-            samesite="lax"
+            secure=settings.cookie_secure,
+            samesite=settings.cookie_samesite
         )
         
-        return {"status": "success"}
+        return {"message": "Successfully logged out", "status": "success"}
+        
     except Exception as e:
-        raise HTTPException(
-            status_code=400,
-            detail=str(e)
-        )
+        # Always clear cookies even if there's an error
+        response.delete_cookie(key="access_token")
+        response.delete_cookie(key="refresh_token")
+        
+        return {"message": "Logged out but session invalidation failed", "status": "partial_success"}
