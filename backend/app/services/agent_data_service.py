@@ -1,11 +1,12 @@
 """
 Agent Data Service for Aura AI.
 
-Ce service fournit des méthodes pour récupérer le contexte complet de l'utilisateur.
+Ce service fournit des méthodes pour récupérer et mettre à jour le contexte de l'utilisateur.
 """
 
 import logging
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
+from datetime import datetime
 from fastapi import HTTPException
 
 from app.db.supabase_client import create_supabase_client
@@ -97,6 +98,53 @@ class AgentDataService:
                 'integrations': [],
                 'connected_services': []
             }
+    
+    async def update_spotify_token(
+        self, 
+        user_id: str, 
+        access_token: str, 
+        expires_at: str,
+        refresh_token: Optional[str] = None
+    ) -> bool:
+        """
+        Met à jour le token Spotify dans la base de données.
+        
+        Args:
+            user_id: L'ID de l'utilisateur
+            access_token: Nouveau access token
+            expires_at: Date d'expiration au format ISO (string)
+            refresh_token: Nouveau refresh token (optionnel, seulement si fourni par Spotify)
+            
+        Returns:
+            True si la mise à jour a réussi, False sinon
+        """
+        try:
+            # Prépare les données à mettre à jour
+            update_data = {
+                'access_token': access_token,
+                'token_expires_at': expires_at,
+                'updated_at': datetime.utcnow().isoformat()
+            }
+            
+            # Ajoute le refresh_token seulement s'il est fourni
+            if refresh_token:
+                update_data['refresh_token'] = refresh_token
+            
+            # Met à jour dans Supabase
+            response = self.supabase.table('integrations').update(
+                update_data
+            ).eq('user_id', user_id).eq('service_id', 'spotify').execute()
+            
+            if response.data:
+                logger.info(f"✅ Spotify token updated for user {user_id[:8]}...")
+                return True
+            else:
+                logger.warning(f"⚠️ No Spotify integration found for user {user_id[:8]}...")
+                return False
+                
+        except Exception as e:
+            logger.error(f"❌ Error updating Spotify token: {str(e)}")
+            return False
 
 # Create a singleton instance for use across the application
 agent_data_service = AgentDataService()
