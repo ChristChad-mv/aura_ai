@@ -21,6 +21,8 @@ import AuthSuccess from "./pages/AuthSuccess";
 import AuthError from "./pages/AuthError";
 import StudyMode from "./pages/StudyMode";
 import StudyMaterial from "./pages/StudyMaterial";
+import Library from "./pages/Library";
+import FolderView from "./pages/FolderView";
 
 const queryClient = new QueryClient();
 
@@ -55,6 +57,8 @@ const AppContent = () => {
         <Route path="integrations" element={<Integrations />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="library" element={<Library />} />
+        <Route path="library/folder/:folderId" element={<FolderView />} />
       </Route>
 
       {/* Study Mode routes - Full screen experience */}
