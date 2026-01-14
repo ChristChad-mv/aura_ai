@@ -114,6 +114,7 @@ function getEnvironment(): 'development' | 'staging' | 'production' {
 // Validate environment variables on module load
 validateEnvVars();
 
+
 /**
  * Gets the default API URL based on environment
  */
