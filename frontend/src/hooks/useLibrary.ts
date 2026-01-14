@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { createClient } from '@supabase/supabase-js';
+import supabase from '../../supabaseClient';
 
 /**
  * Interface for a file in the user's library
@@ -125,11 +125,6 @@ export const useLibrary = (): UseLibraryReturn => {
 
   const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
-  const supabase = createClient(
-    import.meta.env.VITE_SUPABASE_URL,
-    import.meta.env.VITE_SUPABASE_ANON_KEY
-  );
-
   const getAuthHeaders = useCallback(() => {
     return {
       'Content-Type': 'application/json',
@@ -197,7 +192,7 @@ export const useLibrary = (): UseLibraryReturn => {
       setError(errorMessage);
       return [];
     }
-  }, [user, supabase]);
+  }, [user]);
 
   /**
    * Fetch files with optional filters
