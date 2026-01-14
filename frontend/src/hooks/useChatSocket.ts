@@ -226,11 +226,9 @@ export const useChatSocket = (userId: string | null) => {
       // Handle incoming TEXT stream from the agent
       if (receivedMessage.mime_type === 'text/plain' && receivedMessage.data) {
         const newTextPart = receivedMessage.data;
-        console.log('📥 Received text chunk:', newTextPart);
         
         // Skip if this is the exact same chunk we just processed
         if (newTextPart === lastProcessedChunkRef.current) {
-          console.log('⚠️ Duplicate chunk detected, skipping!');
           return;
         }
         
@@ -247,12 +245,10 @@ export const useChatSocket = (userId: string | null) => {
 
         // Just accumulate the text, don't display yet
         accumulatedTextRef.current += newTextPart;
-        console.log('📝 Accumulated text so far:', accumulatedTextRef.current);
 
         // Set timeout to finalize message after 1.5 seconds of no new chunks
         // When timeout triggers, we display the complete accumulated message
         messageTimeoutRef.current = setTimeout(() => {
-          console.log('✅ Message complete, preparing to display:', accumulatedTextRef.current);
           
           const finalText = accumulatedTextRef.current;
           
