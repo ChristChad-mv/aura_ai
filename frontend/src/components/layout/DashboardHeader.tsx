@@ -7,11 +7,12 @@ import {
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { Sparkles, User, LogOut } from "lucide-react";
+import { Sparkles, User, LogOut, Menu } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { useUserInfo } from "@/hooks/useUserInfo";
+import { useSidebar } from "@/components/ui/sidebar";
 import { format } from "date-fns";
 import { UserInfo } from '../../hooks/useUserInfo';
 
@@ -24,6 +25,7 @@ export function DashboardHeader({ className }: DashboardHeaderProps) {
   const { toast } = useToast();
   const { signOut } = useAuth();
   const { userInfo, isLoading, getInitials } = useUserInfo();
+  const { toggleSidebar } = useSidebar();
 
   const handleDisconnect = async () => {
     await signOut();
@@ -44,15 +46,29 @@ export function DashboardHeader({ className }: DashboardHeaderProps) {
 
   return (
     <header className={`h-16 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50 ${className || ''}`}>
-      <div className="flex items-center justify-between h-full px-6">
-        {/* App Name */}
+      <div className="flex items-center justify-between h-full px-4 md:px-6">
+        {/* Left side with menu button and app name */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center shadow-glow">
-            <Sparkles className="w-4 h-4 text-white" />
+          {/* Mobile menu button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="lg:hidden h-8 w-8 p-0"
+            onClick={toggleSidebar}
+          >
+            <Menu className="h-4 w-4" />
+            <span className="sr-only">Toggle menu</span>
+          </Button>
+
+          {/* App Name - hidden on small screens when sidebar is visible */}
+          <div className="flex items-center gap-3 lg:hidden">
+            <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center shadow-glow">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <h1 className="font-semibold text-xl bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+              Aura
+            </h1>
           </div>
-          <h1 className="font-semibold text-xl bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-            Aura
-          </h1>
         </div>
 
         {/* Right side actions */}
