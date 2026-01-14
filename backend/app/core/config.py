@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     
     # CORS settings
     BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173"]
+    FRONTEND_URL: str = Field("http://localhost:5173", env="FRONTEND_URL")
     
     # Google Cloud settings
     GCP_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
