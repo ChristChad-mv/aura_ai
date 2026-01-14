@@ -7,6 +7,7 @@ import mimetypes
 from pathlib import Path
 from typing import Optional, Dict, Any
 import io
+from datetime import datetime, timedelta
 
 from google.cloud import storage
 from google.cloud.exceptions import NotFound
@@ -20,12 +21,9 @@ class GCSService:
     def __init__(self):
         # 🧪 TEST TEMPORAIRE : Hardcoder le bucket name
         self.bucket_name = "bucket_aura_agent"  # ← HARDCODÉ POUR TESTER
-        print(f"🧪 TEST: Bucket name hardcodé = '{self.bucket_name}'")
         
         # Vérifier si GCS est configuré
         if not self.bucket_name:
-            print("⚠️ GCS non configuré : GCS_BUCKET_NAME est vide dans .env")
-            print("   Les uploads de fichiers ne fonctionneront pas tant que GCS n'est pas configuré.")
             self.client = None
             self.bucket = None
             self.bucket_name = None
@@ -36,13 +34,7 @@ class GCSService:
         
         # Initialiser le client GCS avec le project_id explicite si disponible
         try:
-            # Vérifier si GOOGLE_APPLICATION_CREDENTIALS est défini
-            if settings.GOOGLE_APPLICATION_CREDENTIALS:
-                print(f"🔐 Utilisation du Service Account: {settings.GOOGLE_APPLICATION_CREDENTIALS}")
-                import os
-                os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = settings.GOOGLE_APPLICATION_CREDENTIALS
-                self.client = storage.Client()
-            elif settings.GCS_PROJECT_ID:
+            if settings.GCS_PROJECT_ID:
                 self.client = storage.Client(project=settings.GCS_PROJECT_ID)
             elif settings.GCP_PROJECT_ID:
                 # Fallback sur le project ID principal
@@ -53,13 +45,7 @@ class GCSService:
             
             # Vérifier que le bucket existe au démarrage
             self.bucket = self.client.bucket(self.bucket_name)
-            if self.bucket.exists():
-                print(f"✅ Connexion GCS réussie au bucket '{self.bucket_name}'")
-            else:
-                print(f"⚠️ Le bucket '{self.bucket_name}' n'existe pas. Créez-le dans Google Cloud Console.")
         except Exception as e:
-            print(f"⚠️ Erreur lors de la connexion à GCS: {e}")
-            print(f"   Les uploads de fichiers ne fonctionneront pas.")
             self.client = None
             self.bucket = None
             self.gcs_enabled = False
@@ -97,19 +83,13 @@ class GCSService:
             # Si un folder_name est fourni, utiliser une structure de dossier avec le NOM
             if folder_name:
                 gcs_path = f"users/{user_id}/folders/{folder_name}/{unique_filename}"
-                print(f"🔍 DEBUG: Fichier dans dossier '{folder_name}': {gcs_path}")
             else:
                 # Sinon, organiser par date dans le dossier files
                 gcs_path = f"users/{user_id}/files/{date_path}/{unique_filename}"
-                print(f"🔍 DEBUG: Fichier à la racine: {gcs_path}")
             
             # Déterminer le type MIME si non fourni
             if not content_type:
                 content_type = mimetypes.guess_type(original_name)[0] or 'application/octet-stream'
-            
-            print(f"🔍 DEBUG upload_file: original_name = {original_name}")
-            print(f"🔍 DEBUG upload_file: content_type détecté = {content_type}")
-            print(f"🔍 DEBUG upload_file: gcs_path = {gcs_path}")
             
             # Upload vers GCS avec le content_type correct
             blob = self.bucket.blob(gcs_path)
@@ -118,11 +98,10 @@ class GCSService:
                 content_type=content_type  # ✅ Passer le content_type ICI
             )
             
-            print(f"✅ DEBUG upload_file: Upload réussi vers GCS")
-            
             # Générer URL signée (valide 24h)
+            expiration_time = datetime.utcnow() + timedelta(hours=24)
             signed_url = blob.generate_signed_url(
-                expiration=3600 * 24,  # 24 heures
+                expiration=expiration_time,  # Utiliser un timestamp absolu
                 method='GET'
             )
             
@@ -237,8 +216,10 @@ class GCSService:
             thumb_blob.content_type = 'image/jpeg'
             thumb_blob.upload_from_string(thumb_content)
             
+            # Générer URL signée avec datetime absolu
+            expiration_time = datetime.utcnow() + timedelta(days=7)
             thumb_url = thumb_blob.generate_signed_url(
-                expiration=3600 * 24 * 7,  # 7 jours pour les thumbnails
+                expiration=expiration_time,
                 method='GET'
             )
             
@@ -288,8 +269,10 @@ class GCSService:
                 thumb_blob.content_type = 'image/png'
                 thumb_blob.upload_from_string(thumb_content)
                 
+                # Générer URL signée avec datetime absolu
+                expiration_time = datetime.utcnow() + timedelta(days=7)
                 thumb_url = thumb_blob.generate_signed_url(
-                    expiration=3600 * 24 * 7,
+                    expiration=expiration_time,
                     method='GET'
                 )
                 
@@ -320,8 +303,9 @@ class GCSService:
             path = gcs_path.replace(f"gs://{self.bucket_name}/", "")
             blob = self.bucket.blob(path)
             
+            expiration_time = datetime.utcnow() + timedelta(hours=expiration_hours)
             return blob.generate_signed_url(
-                expiration=3600 * expiration_hours,
+                expiration=expiration_time,  # Utiliser un timestamp absolu
                 method='GET'
             )
         except Exception as e:
