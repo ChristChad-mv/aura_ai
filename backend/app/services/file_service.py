@@ -457,6 +457,42 @@ class FileService:
     # GESTION DES DOSSIERS
     # ========================================
     
+    async def get_or_create_study_folder(self, user_id: str) -> str:
+        """
+        Récupère ou crée le dossier "Study" pour un utilisateur
+        
+        Returns:
+            folder_id: L'UUID du dossier Study
+        """
+        try:
+            # Chercher si le dossier "Study" existe déjà
+            folders = await self.get_user_folders(user_id=user_id, parent_folder_id=None)
+            
+            # Chercher un dossier nommé "Study" (case-insensitive)
+            for folder in folders.get('folders', []):
+                if folder['name'].lower() == 'study':
+                    print(f"✅ Dossier Study existant trouvé : {folder['id']}")
+                    return folder['id']
+            
+            # Si pas trouvé, créer le dossier Study
+            print(f"📁 Création du dossier Study pour l'utilisateur {user_id}")
+            result = await self.create_folder(
+                user_id=user_id,
+                name="Study",
+                description="Your study materials and learning resources",
+                parent_folder_id=None,  # À la racine
+                color='#8B5CF6',  # Violet pour Study
+                icon='book-open'
+            )
+            
+            return result['folder']['id']
+            
+        except Exception as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Erreur lors de la récupération/création du dossier Study: {str(e)}"
+            )
+    
     async def create_folder(
         self,
         user_id: str,
