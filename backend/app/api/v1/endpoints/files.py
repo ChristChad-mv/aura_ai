@@ -2,7 +2,7 @@
 API endpoints pour la gestion des fichiers utilisateur (Library)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request, Response
 from fastapi.security import HTTPBearer
 from typing import List, Optional
 
@@ -524,3 +524,124 @@ async def delete_file(
         file_id=file_id,
         user_id=str(current_user.id)
     )
+
+
+@router.get("/proxy/pdf")
+async def proxy_pdf(request: Request):
+    """
+    Proxy pour les PDF depuis Google Cloud Storage.
+    Gère automatiquement les URLs expirées en régénérant une URL signée.
+    
+    ⚠️ IMPORTANT: Ne pas décoder l'URL pour préserver la signature base64 de GCS
+    
+    Query params:
+        - url: URL signée GCS du PDF à proxifier
+    
+    Returns:
+        Response: Contenu du PDF avec headers appropriés
+    """
+    import httpx
+    import logging
+    from urllib.parse import urlparse, unquote
+    from fastapi import Request, Response, HTTPException
+    
+    logger = logging.getLogger(__name__)
+    
+    try:
+        # Extraire l'URL brute depuis la query string SANS DÉCODAGE
+        # FastAPI décode automatiquement, donc on doit récupérer la query string brute
+        query_string = str(request.url.query)
+        
+        # Vérifier que le paramètre url existe
+        if not query_string.startswith("url="):
+            raise HTTPException(
+                status_code=400,
+                detail="Paramètre 'url' manquant"
+            )
+        
+        # Récupérer l'URL SANS décoder (garder les %XX intacts pour la signature)
+        url_encoded = query_string[4:]
+        
+        # Décoder UNIQUEMENT pour httpx
+        url = unquote(url_encoded)
+        
+        logger.info(f"PDF Proxy Request: {url[:150]}...")
+        
+        # Vérifier si c'est une URL Google Cloud Storage
+        is_gcs_url = "storage.googleapis.com" in url
+        
+        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+            # Essayer de récupérer le PDF
+            response = await client.get(url)
+            
+            logger.info(f"GCS Response Status: {response.status_code}")
+            
+            # Si l'URL a expiré (403 Forbidden) ou si la signature est invalide (400)
+            if (response.status_code in [403, 400]) and is_gcs_url:
+                logger.warning(f"URL GCS invalide (status {response.status_code}), tentative de régénération...")
+                
+                # Extraire le chemin GCS depuis l'URL
+                parsed_url = urlparse(url)
+                path_parts = parsed_url.path.strip('/').split('/', 1)
+                
+                if len(path_parts) >= 2:
+                    bucket_name = path_parts[0]
+                    file_path = path_parts[1]
+                    gcs_path = f"gs://{bucket_name}/{file_path}"
+                    
+                    logger.info(f"Régénération de l'URL pour: {gcs_path}")
+                    
+                    # Utiliser le service GCS pour régénérer l'URL
+                    from ....services.gcs_service import GCSService
+                    gcs_service = GCSService()
+                    
+                    try:
+                        new_url = await gcs_service.refresh_signed_url(gcs_path)
+                        logger.info(f"Nouvelle URL générée: {new_url[:150]}...")
+                        
+                        # Réessayer avec la nouvelle URL
+                        response = await client.get(new_url)
+                        logger.info(f"Nouvelle tentative Status: {response.status_code}")
+                        
+                    except Exception as refresh_error:
+                        logger.error(f"Erreur lors de la régénération de l'URL: {refresh_error}")
+                        raise HTTPException(
+                            status_code=500,
+                            detail=f"Impossible de régénérer l'URL: {str(refresh_error)}"
+                        )
+            
+            # Vérifier si la réponse est valide
+            if response.status_code != 200:
+                error_body = response.text[:500]
+                logger.error(f"Erreur GCS: Status {response.status_code}, Body: {error_body}")
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=f"Erreur lors de la récupération du PDF: {error_body}"
+                )
+            
+            # Vérifier que c'est bien un PDF
+            content_type = response.headers.get("content-type", "")
+            if "application/pdf" not in content_type.lower():
+                logger.warning(f"Content-Type inattendu: {content_type}")
+            
+            logger.info(f"PDF récupéré avec succès ({len(response.content)} bytes)")
+            
+            # Retourner le PDF avec les bons headers
+            return Response(
+                content=response.content,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": "inline",
+                    "Cache-Control": "public, max-age=3600",
+                    "Access-Control-Allow-Origin": "*",
+                }
+            )
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Erreur proxy PDF: {type(e).__name__}: {str(e)}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur proxy: {str(e)}"
+        )
