@@ -22,14 +22,29 @@ SCOPES = [
 TOKEN_PATH = Path(os.path.expanduser("~/.credentials/google_token.json"))
 CREDENTIALS_PATH = Path("credentials.json")
 
+# Check if Gmail/Calendar tools are enabled via environment variable
+GMAIL_CALENDAR_ENABLED = os.environ.get("GMAIL_CALENDAR_ENABLED", "false").lower() == "true"
+
 
 def get_calendar_service():
     """
     Authenticate and create a Google Calendar service object.
+    
+    NOTE: This function requires OAuth Desktop App credentials (credentials.json)
+    which are not available in production Cloud Run environment.
+    
+    In production, set GMAIL_CALENDAR_ENABLED=false to disable these tools
+    until we migrate to Web App OAuth flow with database token storage.
 
     Returns:
-        A Google Calendar service object or None if authentication fails
+        A Google Calendar service object or None if authentication fails or tools are disabled
     """
+    # Check if Gmail/Calendar tools are enabled
+    if not GMAIL_CALENDAR_ENABLED:
+        print("ℹ️  Gmail/Calendar tools are disabled. Set GMAIL_CALENDAR_ENABLED=true to enable.")
+        print("⚠️  Note: Requires credentials.json (Desktop OAuth) - not available in Cloud Run")
+        return None
+    
     creds = None
 
     # Check if token exists and is valid
@@ -46,8 +61,10 @@ def get_calendar_service():
             # If credentials.json doesn't exist, we can't proceed with OAuth flow
             if not CREDENTIALS_PATH.exists():
                 print(
-                    f"Error: {CREDENTIALS_PATH} not found. Please follow setup instructions."
+                    f"❌ Error: {CREDENTIALS_PATH} not found."
                 )
+                print(f"   This file is required for Desktop OAuth flow but not available in production.")
+                print(f"   Set GMAIL_CALENDAR_ENABLED=false or implement Web App OAuth flow.")
                 return None
 
             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_PATH, SCOPES)

@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: Optional[str] = Field(None, env="GOOGLE_API_KEY")
     GOOGLE_GENAI_USE_VERTEXAI: bool = Field(False, env="GOOGLE_GENAI_USE_VERTEXAI")
     
+    # Gmail/Calendar tools settings
+    # NOTE: These tools require Desktop OAuth credentials (credentials.json) which are not available in production
+    # Set to false in production until migrated to Web App OAuth flow with database token storage
+    GMAIL_CALENDAR_ENABLED: bool = Field(False, env="GMAIL_CALENDAR_ENABLED")
+    
     # Database URL (direct PostgreSQL si besoin)
     DATABASE_URL: Optional[str] = Field(None, env="DATABASE_URL")
     
