@@ -31,7 +31,16 @@ if settings.BACKEND_CORS_ORIGINS:
         expose_headers=["*"],
         max_age=3600,
     )
-
+else:
+    # Fallback CORS for development
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:8080", "http://localhost:3000", "http://127.0.0.1:8080"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["*"],
+    )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
