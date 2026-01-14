@@ -6,7 +6,7 @@ from typing import Optional, List
 from .gmail_utils import get_gmail_service
 
 
-def list_messages(
+def gmail_list_messages(
     query: str,
     max_results: int,
     label_ids: Optional[List[str]]

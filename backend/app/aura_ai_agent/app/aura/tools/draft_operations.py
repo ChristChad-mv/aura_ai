@@ -6,7 +6,7 @@ from typing import Optional, List
 from .gmail_utils import get_gmail_service, create_message
 
 
-def create_draft(
+def gmail_create_draft(
     to: str,
     subject: str,
     message: str,
@@ -57,7 +57,7 @@ def create_draft(
         return {"status": "error", "message": f"Error creating draft: {str(e)}"}
 
 
-def list_drafts(max_results: int = 10) -> dict:
+def gmail_list_drafts(max_results: int = 10) -> dict:
     """
     List email drafts.
 
@@ -121,7 +121,7 @@ def list_drafts(max_results: int = 10) -> dict:
         return {"status": "error", "message": f"Error listing drafts: {str(e)}"}
 
 
-def send_draft(draft_id: str) -> dict:
+def gmail_send_draft(draft_id: str) -> dict:
     """
     Send an existing draft email.
 
@@ -157,7 +157,7 @@ def send_draft(draft_id: str) -> dict:
         return {"status": "error", "message": f"Error sending draft: {str(e)}"}
 
 
-def delete_draft(draft_id: str) -> dict:
+def gmail_delete_draft(draft_id: str) -> dict:
     """
     Delete a draft email.
 

@@ -6,7 +6,7 @@ from typing import List
 from .gmail_utils import get_gmail_service
 
 
-def delete_messages(message_ids: List[str]) -> dict:
+def gmail_delete_messages(message_ids: List[str]) -> dict:
     """
     Permanently delete messages.
 
@@ -41,7 +41,7 @@ def delete_messages(message_ids: List[str]) -> dict:
         return {"status": "error", "message": f"Error deleting messages: {str(e)}"}
 
 
-def trash_messages(message_ids: List[str]) -> dict:
+def gmail_trash_messages(message_ids: List[str]) -> dict:
     """
     Move messages to trash.
 
@@ -79,7 +79,7 @@ def trash_messages(message_ids: List[str]) -> dict:
         return {"status": "error", "message": f"Error moving messages to trash: {str(e)}"}
 
 
-def untrash_messages(message_ids: List[str]) -> dict:
+def gmail_untrash_messages(message_ids: List[str]) -> dict:
     """
     Restore messages from trash.
 

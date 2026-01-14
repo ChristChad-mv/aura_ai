@@ -6,7 +6,7 @@ from typing import Optional
 from .gmail_utils import get_gmail_service, create_message
 
 
-def send_email(
+def gmail_send_email(
     to: str,
     subject: str,
     message: str,

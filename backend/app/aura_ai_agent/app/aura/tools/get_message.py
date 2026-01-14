@@ -7,7 +7,7 @@ from typing import Optional
 from .gmail_utils import get_gmail_service
 
 
-def get_message(
+def gmail_get_message(
     message_id: str,
     format: str = 'full'
 ) -> dict:
