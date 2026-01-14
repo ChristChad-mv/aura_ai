@@ -22,14 +22,21 @@ import { useToast } from "@/hooks/use-toast";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { useAuth } from "@/context/AuthContext";
 import { Link } from "react-router-dom";
+import { config } from "@/lib/config";
 
 const CLIENT_IDS: Record<string, string> = {
-  gmail: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-  google_calendar: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-  google_drive: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-  spotify: import.meta.env.VITE_SPOTIFY_CLIENT_ID,
-  outlook: import.meta.env.VITE_MICROSOFT_CLIENT_ID,
-  notion: import.meta.env.VITE_NOTION_CLIENT_ID,
+  gmail: config.oauth.googleClientId,
+  google_calendar: config.oauth.googleClientId,
+  google_drive: config.oauth.googleClientId,
+  spotify: config.oauth.spotifyClientId,
+  outlook: config.oauth.microsoftClientId,
+  notion: config.oauth.notionClientId,
+};
+
+// Helper to check if OAuth is configured for a service
+const isOAuthConfigured = (serviceId: string): boolean => {
+  const clientId = CLIENT_IDS[serviceId];
+  return !!(clientId && clientId !== '');
 };
 
 // Map des icônes par service
@@ -72,11 +79,38 @@ export default function Marketplace() {
     defaultScopes: string[]
   ) => {
     try {
-      const clientId = CLIENT_IDS[serviceId]
-      if (!clientId) throw new Error(`Missing client_id for ${serviceId}`);
+      const clientId = CLIENT_IDS[serviceId];
+      
+      if (!clientId || clientId === '') {
+        // Show helpful error message about missing OAuth configuration
+        const serviceNameMap: Record<string, string> = {
+          gmail: 'Google',
+          google_calendar: 'Google',
+          google_drive: 'Google',
+          spotify: 'Spotify',
+          outlook: 'Microsoft',
+          notion: 'Notion',
+        };
+        
+        const envVarMap: Record<string, string> = {
+          gmail: 'VITE_GOOGLE_CLIENT_ID',
+          google_calendar: 'VITE_GOOGLE_CLIENT_ID',
+          google_drive: 'VITE_GOOGLE_CLIENT_ID',
+          spotify: 'VITE_SPOTIFY_CLIENT_ID',
+          outlook: 'VITE_MICROSOFT_CLIENT_ID',
+          notion: 'VITE_NOTION_CLIENT_ID',
+        };
+        
+        toast({
+          title: "OAuth Configuration Missing",
+          description: `Please configure ${envVarMap[serviceId]} in your .env file to connect to ${serviceNameMap[serviceId]} services.`,
+          variant: "destructive",
+        });
+        return;
+      }
       
       const state = user.id;
-      const redirect = `${import.meta.env.VITE_API_BASE_URL}/api/v1/oauth/callback/${serviceId}`;
+      const redirect = `${config.apiBaseUrl}/api/v1/oauth/callback/${serviceId}`;
   
       // Scopes par défaut
       const scope = defaultScopes.join(" ");
@@ -351,14 +385,22 @@ export default function Marketplace() {
 
                           {!isConnected ? (
                             // Service non connecté - Bouton de connexion
-                            <Button
-                              onClick={() => handleConnectService(service.id, service.auth_url, service.default_scopes)}
-                              className="w-full"
-                              variant="default"
-                            >
-                              <ExternalLink className="w-4 h-4 mr-2" />
-                              Connecter
-                            </Button>
+                            <div className="space-y-2">
+                              <Button
+                                onClick={() => handleConnectService(service.id, service.auth_url, service.default_scopes)}
+                                className="w-full"
+                                variant="default"
+                                disabled={!isOAuthConfigured(service.id)}
+                              >
+                                <ExternalLink className="w-4 h-4 mr-2" />
+                                Connecter
+                              </Button>
+                              {!isOAuthConfigured(service.id) && (
+                                <p className="text-xs text-muted-foreground text-center">
+                                  ⚠️ Configuration OAuth requise
+                                </p>
+                              )}
+                            </div>
                           ) : isActive ? (
                             // Service actif - Afficher le bouton Paramètres
                             <div className="flex gap-2">
