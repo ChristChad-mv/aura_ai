@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { config } from '@/lib/config';
 
 /**
  * Type definition for a single chat message.
@@ -19,8 +20,8 @@ interface WebSocketMessage {
   interrupted?: boolean;
 }
 
-const API_BASE_URL = `http://localhost:8000/api/v1`;
-const WEBSOCKET_URL = `ws://localhost:8000/ws/`;
+const API_BASE_URL = config.apiUrl;
+const WEBSOCKET_URL = config.wsUrl;
 
 /**
  * A custom hook to manage the chat WebSocket connection and state, including audio playback.
