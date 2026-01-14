@@ -270,6 +270,33 @@ export const useChatSocket = (userId: string | null) => {
     });
   }, [sendData]);
 
+  // Function for sending files with optional text
+  const sendFileMessage = useCallback((fileData: { mimeType: string; base64Data: string; fileName: string }, text?: string) => {
+    // Create user message showing the file and text
+    const displayText = text ? `${text}\n📎 ${fileData.fileName}` : `📎 ${fileData.fileName}`;
+    const userMessage: ChatMessage = {
+      id: `user_${Date.now()}`,
+      sender: 'user',
+      text: displayText,
+    };
+    setMessages(prev => [...prev, userMessage]);
+    streamingMessageRef.current = null;
+
+    // Send accompanying text first if provided
+    if (text && text.trim()) {
+      sendData({
+        mime_type: "text/plain",
+        data: text,
+      });
+    }
+
+    // Then send file data to agent
+    sendData({
+      mime_type: fileData.mimeType,
+      data: fileData.base64Data,
+    });
+  }, [sendData]);
+
   // Toggle audio playback
   const toggleAudio = useCallback(() => {
     setIsAudioEnabled(prev => !prev);
@@ -279,6 +306,7 @@ export const useChatSocket = (userId: string | null) => {
     isConnected, 
     messages, 
     sendTextMessage, 
+    sendFileMessage,
     sendData, 
     isAudioEnabled, 
     toggleAudio,

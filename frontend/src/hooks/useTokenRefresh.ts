@@ -2,10 +2,13 @@ import { useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from './use-toast';
 
-// Intervalle de rafraîchissement en millisecondes (15 minutes)
-const REFRESH_INTERVAL = 15 * 60 * 1000;
-
+// Hook désactivé pour le moment, nous n'utilisons pas le rafraîchissement automatique des tokens
 export const useTokenRefresh = () => {
+  // Ce hook est conservé mais n'exécute aucune logique de rafraîchissement
+  // Si nécessaire, nous pourrons le réactiver plus tard
+  
+  // Le code original est commenté ci-dessous pour référence future
+  /*
   const { user, session, updateSession } = useAuth();
   const { toast } = useToast();
 
@@ -14,7 +17,7 @@ export const useTokenRefresh = () => {
 
     const refreshToken = async () => {
       try {
-        const response = await fetch('/api/v1/auth/flow/refresh', {
+        const response = await fetch('/api/v1/auth/refresh', {
           method: 'POST',
           credentials: 'include',  // Important pour envoyer le cookie refresh_token
         });
@@ -46,4 +49,5 @@ export const useTokenRefresh = () => {
       }
     };
   }, [user, session, updateSession, toast]);
+  */
 };
