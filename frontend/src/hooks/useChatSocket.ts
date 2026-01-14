@@ -32,17 +32,19 @@ export const useChatSocket = (userId: string | null) => {
   const [isConnected, setIsConnected] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
+  const [isAudioMode, setIsAudioMode] = useState(false); // Track if we're in audio mode
   const ws = useRef<WebSocket | null>(null);
   const streamingMessageRef = useRef<ChatMessage | null>(null);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const agentSpeakingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const historyFetchedRef = useRef(false); // Prevent multiple history fetches
 
   // Refs for audio playback
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioPlayerNodeRef = useRef<AudioWorkletNode | null>(null);
   const audioWorkletLoadedRef = useRef<boolean>(false);
 
-  // Initialize audio player with better error handling and debugging
+  // Initialize audio player (only called when entering audio mode)
   const initializeAudioPlayer = useCallback(async () => {
     if (audioContextRef.current && audioPlayerNodeRef.current) {
       console.log('Audio player already initialized');
@@ -82,23 +84,20 @@ export const useChatSocket = (userId: string | null) => {
       playerNode.connect(context.destination);
       console.log('Audio player initialized successfully and connected to speakers');
       
-      // Skip test tone for cleaner experience
-      
     } catch (error) {
       console.error('Failed to initialize audio player:', error);
       setIsAudioEnabled(false);
     }
   }, []);
 
+  // Fetch chat history once
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || historyFetchedRef.current) return;
 
-    // --- Fetch chat history when the session ID is available ---
     const fetchHistory = async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/chat/history/${userId}`);
         if (!response.ok) {
-          // Don't throw an error for 404, it just means it's a new session
           if (response.status === 404) {
             setMessages([]);
             return;
@@ -107,29 +106,29 @@ export const useChatSocket = (userId: string | null) => {
         }
         const history: Omit<ChatMessage, 'id'>[] = await response.json();
         
-        // Add unique IDs for React keys
         const messagesWithIds = history.map((msg, index) => ({
           ...msg,
           id: `hist_${index}_${Date.now()}`
         }));
         
         setMessages(messagesWithIds);
+        historyFetchedRef.current = true;
       } catch (error) {
         console.error("Could not fetch chat history:", error);
-        setMessages([]); // Start with an empty chat on error
+        setMessages([]);
       }
     };
 
     fetchHistory();
-    
-    // Initialize audio player immediately
-    initializeAudioPlayer().catch(err => {
-      console.error('Error in audio player initialization:', err);
-      setIsAudioEnabled(false);
-    });
+  }, [userId]);
 
-    // Connect to the WebSocket with audio mode enabled
-    const socket = new WebSocket(`${WEBSOCKET_URL}${userId}?is_audio=true`);
+  // WebSocket connection effect - SINGLE CONNECTION, no reconnection on mode change
+  useEffect(() => {
+    if (!userId) return;
+
+    // Connect to the WebSocket ONCE in text mode (we'll switch modes via messages)
+    console.log('Connecting WebSocket in TEXT mode (will switch dynamically)');
+    const socket = new WebSocket(`${WEBSOCKET_URL}${userId}?is_audio=false`);
     ws.current = socket;
 
     socket.onopen = () => {
@@ -140,6 +139,10 @@ export const useChatSocket = (userId: string | null) => {
     socket.onclose = () => {
       console.log('WebSocket disconnected');
       setIsConnected(false);
+    };
+
+    socket.onerror = (error) => {
+      console.error('WebSocket error:', error);
     };
 
     socket.onmessage = (event) => {
@@ -157,8 +160,8 @@ export const useChatSocket = (userId: string | null) => {
         return;
       }
 
-      // Handle incoming AUDIO stream from the agent
-      if (receivedMessage.mime_type === 'audio/pcm' && receivedMessage.data && isAudioEnabled) {
+      // Handle incoming AUDIO stream from the agent (only in audio mode)
+      if (receivedMessage.mime_type === 'audio/pcm' && receivedMessage.data && isAudioMode && isAudioEnabled) {
         try {
           // L'agent parle lorsqu'il envoie de l'audio
           setIsAgentSpeaking(true);
@@ -232,16 +235,13 @@ export const useChatSocket = (userId: string | null) => {
 
     return () => {
       socket.close();
-      // Don't close AudioContext here as it might be used by useAudioStream
-      // Just disconnect the player node
-      audioPlayerNodeRef.current = null;
       
       // Nettoyage du timer
       if (agentSpeakingTimerRef.current) {
         clearTimeout(agentSpeakingTimerRef.current);
       }
     };
-  }, [userId, initializeAudioPlayer, isAudioEnabled]);
+  }, [userId, isAudioEnabled, initializeAudioPlayer, isAudioMode]);
 
   // Generic function to send any data payload to the WebSocket
   const sendData = useCallback((payload: { mime_type: string; data: string }) => {
@@ -251,6 +251,52 @@ export const useChatSocket = (userId: string | null) => {
       console.error('WebSocket is not connected.');
     }
   }, []);
+
+  // Send mode switch control message to backend
+  const switchMode = useCallback((audioMode: boolean) => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      const controlMessage = {
+        action: 'switch_mode',
+        is_audio: audioMode
+      };
+      console.log(`Sending mode switch to ${audioMode ? 'AUDIO' : 'TEXT'} mode`);
+      ws.current.send(JSON.stringify(controlMessage));
+    }
+  }, []);
+
+  // Enable audio mode - initializes audio player and tells backend to switch
+  const enableAudioMode = useCallback(async () => {
+    console.log('Enabling audio mode...');
+    try {
+      // Initialize audio player first
+      await initializeAudioPlayer();
+      // Switch to audio mode locally
+      setIsAudioMode(true);
+      // Tell backend to switch to audio mode
+      switchMode(true);
+      console.log('Audio mode enabled successfully');
+    } catch (error) {
+      console.error('Failed to enable audio mode:', error);
+      throw error;
+    }
+  }, [initializeAudioPlayer, switchMode]);
+
+  // Disable audio mode - tells backend to switch back to text mode
+  const disableAudioMode = useCallback(() => {
+    console.log('Disabling audio mode...');
+    setIsAudioMode(false);
+    setIsAgentSpeaking(false);
+    
+    // Clear any pending timers
+    if (agentSpeakingTimerRef.current) {
+      clearTimeout(agentSpeakingTimerRef.current);
+    }
+    
+    // Tell backend to switch to text mode
+    switchMode(false);
+    
+    console.log('Audio mode disabled, switched to text mode');
+  }, [switchMode]);
 
   // Specific function for sending a text message
   const sendTextMessage = useCallback((text: string) => {
@@ -297,9 +343,15 @@ export const useChatSocket = (userId: string | null) => {
     });
   }, [sendData]);
 
-  // Toggle audio playback
-  const toggleAudio = useCallback(() => {
-    setIsAudioEnabled(prev => !prev);
+  // Cleanup audio resources on unmount
+  useEffect(() => {
+    return () => {
+      if (audioPlayerNodeRef.current) {
+        audioPlayerNodeRef.current.disconnect();
+        audioPlayerNodeRef.current = null;
+      }
+      // Don't close AudioContext as it might be shared with useAudioStream
+    };
   }, []);
 
   return { 
@@ -308,8 +360,9 @@ export const useChatSocket = (userId: string | null) => {
     sendTextMessage, 
     sendFileMessage,
     sendData, 
-    isAudioEnabled, 
-    toggleAudio,
-    isAgentSpeaking
+    isAgentSpeaking,
+    isAudioMode,
+    enableAudioMode,
+    disableAudioMode,
   };
 };

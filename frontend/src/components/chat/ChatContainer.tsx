@@ -4,7 +4,7 @@ import { MicrophoneButton } from "./MicrophoneButton";
 import { VoiceOverlay } from "./VoiceOverlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, VolumeX, Volume2, RefreshCw, Paperclip, Mic, MicOff, X, FileImage } from "lucide-react";
+import { Send, RefreshCw, Paperclip, Mic, MicOff, X, FileImage } from "lucide-react";
 import { useChatSocket } from "@/hooks/useChatSocket";
 import { useAudioStream } from "@/hooks/useAudioStream";
 import { useFileUpload } from "@/hooks/useFileUpload";
@@ -26,8 +26,10 @@ export function ChatContainer() {
     sendData, 
     isConnected, 
     isAudioEnabled, 
-    toggleAudio, 
-    isAgentSpeaking 
+    isAgentSpeaking,
+    isAudioMode, // NEW: get audio mode state
+    enableAudioMode, // NEW: function to enable audio mode
+    disableAudioMode, // NEW: function to disable audio mode
   } = useChatSocket(user.id);
 
   const { isRecording, startRecording, stopRecording } = useAudioStream(sendData);
@@ -124,8 +126,13 @@ export function ChatContainer() {
   // Handle microphone toggle with permission checks
   const handleMicToggle = async () => {
     if (isRecording) {
+      // Stop recording
       stopRecording();
       setShowVoiceOverlay(false);
+      
+      // Disable audio mode (switch WebSocket back to text mode)
+      disableAudioMode();
+      
       // Focus on text input after stopping recording
       setTimeout(() => inputRef.current?.focus(), 100);
     } else {
@@ -136,6 +143,10 @@ export function ChatContainer() {
           setMicPermissionGranted(true);
         }
         
+        // Enable audio mode first (initializes audio player and switches WebSocket)
+        await enableAudioMode();
+        
+        // Then start recording
         await startRecording();
         setShowVoiceOverlay(true);
         toast({
@@ -172,6 +183,7 @@ export function ChatContainer() {
   const handleCloseVoiceOverlay = () => {
     if (isRecording) {
       stopRecording();
+      disableAudioMode(); // NEW: disable audio mode when closing overlay
     }
     setShowVoiceOverlay(false);
     setTimeout(() => inputRef.current?.focus(), 100);
@@ -320,23 +332,6 @@ export function ChatContainer() {
               ) : (
                 <Mic className="w-4 h-4" />
               )}
-            </Button>
-
-            {/* Audio waves button (like in example) */}
-            <Button
-              onClick={toggleAudio}
-              disabled={!isConnected}
-              variant="ghost"
-              size="sm"
-              className={`rounded-full w-8 h-8 p-0 transition-all ${
-                isAudioEnabled ? 'text-gray-700' : 'text-gray-400'
-              }`}
-              title={isAudioEnabled ? "Audio enabled" : "Audio disabled"}
-            >
-              {/* Audio waves icon like in the example */}
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M3 12h3l3-9 6 18 3-9h3"/>
-              </svg>
             </Button>
             
             {/* Show send button when we have text OR file */}
