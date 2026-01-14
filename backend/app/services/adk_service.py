@@ -50,23 +50,23 @@ class ADKService:
         
         Cette méthode:
         1. Accepte la connexion WebSocket
-        2. Démarre une session agent
+        2. Démarre une session agent EN MODE AUDIO (qui inclut texte + audio)
         3. Configure la communication bidirectionnelle
         4. Gère la déconnexion et le nettoyage des ressources
+        
+        Le frontend décide s'il veut jouer l'audio ou juste afficher le texte.
         
         Args:
             websocket (WebSocket): La connexion WebSocket
             user_id (str): L'identifiant de l'utilisateur
-            is_audio (bool): Si True, active le mode audio
+            is_audio (bool): Paramètre ignoré, on démarre toujours en mode AUDIO
         """
         await websocket.accept()
 
-        # Parse is_audio from query param if provided as string
-        if isinstance(is_audio, str):
-            is_audio = is_audio.lower() == "true"
-
-        # Démarrer la session agent
-        live_events, live_request_queue = await self.start_agent_session(user_id, is_audio)
+        # TOUJOURS démarrer en mode AUDIO (qui envoie audio + texte)
+        # Le frontend choisit ce qu'il veut utiliser
+        print(f"🎙️ Starting session in AUDIO mode (sends both audio and text)")
+        live_events, live_request_queue = await self.start_agent_session(user_id, is_audio=True)
 
         try:
             # Créer les tâches pour la communication bidirectionnelle
@@ -234,8 +234,15 @@ class ADKService:
                 # Receive and parse JSON message
                 message_json = await websocket.receive_text()
                 message = json.loads(message_json)
-                mime_type = message["mime_type"]
-                data = message["data"]
+                
+                # Ignore mode switch messages - we always stay in AUDIO mode
+                # The frontend decides what to do with the audio/text it receives
+                if message.get("action") == "switch_mode":
+                    print(f"📱 Frontend switched to: {'AUDIO' if message.get('is_audio') else 'TEXT'} mode")
+                    continue
+                
+                mime_type = message.get("mime_type")
+                data = message.get("data")
                 role = message.get("role", "user")
 
                 # Process text messages
@@ -254,7 +261,7 @@ class ADKService:
                     )
                 
                 # Process file uploads (images, documents)
-                elif mime_type.startswith("image/") or mime_type.startswith("application/"):
+                elif mime_type and (mime_type.startswith("image/") or mime_type.startswith("application/")):
                     try:
                         # Decode base64 file data
                         file_data = base64.b64decode(data)
@@ -282,7 +289,7 @@ class ADKService:
                     except Exception as e:
                         print(f"Error processing file: {e}")
 
-                else:
+                elif mime_type:
                     print(f"Unknown MIME type: {mime_type}")
                      
             except Exception as e:
