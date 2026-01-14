@@ -39,8 +39,8 @@ def get_supabase_client() -> Client:
     if _supabase_client is not None:
         return _supabase_client
         
-    supabase_url = os.getenv("SUPABASE_URL")
-    supabase_key = os.getenv("SUPABASE_KEY")
+    supabase_url: str = os.getenv("SUPABASE_URL")
+    supabase_key: str = os.getenv("SUPABASE_KEY")
     
     if not supabase_url or not supabase_key:
         error_msg = "Missing required environment variables for Supabase: SUPABASE_URL, SUPABASE_KEY"
