@@ -115,14 +115,40 @@ function getEnvironment(): 'development' | 'staging' | 'production' {
 validateEnvVars();
 
 /**
+ * Gets the default API URL based on environment
+ */
+function getDefaultApiUrl(): string {
+  const env = getEnvironment();
+  // Only use localhost in development, throw error in production
+  if (env === 'development') {
+    return 'http://localhost:8000/api/v1';
+  }
+  // In production, we require explicit configuration
+  throw new Error('VITE_API_URL must be set in production environment');
+}
+
+/**
+ * Gets the default API Base URL based on environment
+ */
+function getDefaultApiBaseUrl(): string {
+  const env = getEnvironment();
+  // Only use localhost in development, throw error in production
+  if (env === 'development') {
+    return 'http://localhost:8000';
+  }
+  // In production, we require explicit configuration
+  throw new Error('VITE_API_BASE_URL must be set in production environment');
+}
+
+/**
  * Centralized application configuration
  * All API endpoints and environment variables should be accessed through this object
  */
 export const config: AppConfig = {
   // API Configuration
-  apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000',
-  wsUrl: import.meta.env.VITE_WS_URL || buildWebSocketUrl(import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000'),
+  apiUrl: import.meta.env.VITE_API_URL || getDefaultApiUrl(),
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || getDefaultApiBaseUrl(),
+  wsUrl: import.meta.env.VITE_WS_URL || buildWebSocketUrl(import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || getDefaultApiBaseUrl()),
   
   // Supabase Configuration
   supabase: {
