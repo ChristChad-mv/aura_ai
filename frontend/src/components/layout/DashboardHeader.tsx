@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { Sparkles, User, LogOut, Menu } from "lucide-react";
+import { Sparkles, User, LogOut, Menu, GraduationCap } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
@@ -73,6 +73,17 @@ export function DashboardHeader({ className }: DashboardHeaderProps) {
 
         {/* Right side actions */}
         <div className="flex items-center gap-4">
+          {/* Study Mode Button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/study")}
+            className="h-8 px-3 gap-2 text-sm font-medium hover:bg-primary/10 hover:text-primary transition-colors"
+          >
+            <GraduationCap className="h-4 w-4" />
+            <span className="hidden sm:inline">Study Mode</span>
+          </Button>
+          
           <ThemeToggle />
           
           <DropdownMenu>

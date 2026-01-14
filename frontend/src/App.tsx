@@ -19,6 +19,8 @@ import NotFound from "./pages/NotFound";
 import OAuthCallback from "./pages/auth/OAuthCallback";
 import AuthSuccess from "./pages/AuthSuccess";
 import AuthError from "./pages/AuthError";
+import StudyMode from "./pages/StudyMode";
+import StudyMaterial from "./pages/StudyMaterial";
 
 const queryClient = new QueryClient();
 
@@ -54,6 +56,18 @@ const AppContent = () => {
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
       </Route>
+
+      {/* Study Mode routes - Full screen experience */}
+      <Route path="/study" element={
+        <PrivateRoute>
+          <StudyMode />
+        </PrivateRoute>
+      } />
+      <Route path="/study/:materialId" element={
+        <PrivateRoute>
+          <StudyMaterial />
+        </PrivateRoute>
+      } />
 
       {/* Catch-all route for 404 */}
       <Route path="*" element={<Navigate to="/" replace />} />
