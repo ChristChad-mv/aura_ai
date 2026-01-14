@@ -33,6 +33,7 @@ import {
   Target,
   TrendingUp,
   Plus,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -52,6 +53,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { useLibrary, LibraryFile } from "@/hooks/useLibrary";
+import { useToast } from "@/hooks/use-toast";
 
 interface Message {
   id: string;
@@ -72,6 +75,14 @@ interface Flashcard {
 const StudyMaterialContent = () => {
   const { materialId } = useParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const { getFileById } = useLibrary();
+
+  // File state
+  const [fileData, setFileData] = useState<LibraryFile | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string>("");
+  const [loadingFile, setLoadingFile] = useState(true);
+
   const [currentPage, setCurrentPage] = useState(1);
   const totalPages = 61;
   const [zoom, setZoom] = useState(100);
@@ -82,11 +93,67 @@ const StudyMaterialContent = () => {
   const [isGeneratingPodcast, setIsGeneratingPodcast] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  // Load file data on mount
+  useEffect(() => {
+    const loadFile = async () => {
+      if (!materialId) {
+        toast({
+          title: "Error",
+          description: "No file ID provided",
+          variant: "destructive",
+        });
+        navigate("/study");
+        return;
+      }
+
+      setLoadingFile(true);
+
+      try {
+        const file = await getFileById(materialId);
+
+        if (!file) {
+          toast({
+            title: "File not found",
+            description: "This file does not exist or has been deleted",
+            variant: "destructive",
+          });
+          navigate("/study");
+          return;
+        }
+
+        setFileData(file);
+
+        // Use gcs_url directly if available
+        if (file.gcs_url) {
+          setPdfUrl(file.gcs_url);
+        } else {
+          toast({
+            title: "Error",
+            description: "File URL not available",
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
+        console.error("Error loading file:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load file",
+          variant: "destructive",
+        });
+        navigate("/study");
+      } finally {
+        setLoadingFile(false);
+      }
+    };
+
+    loadFile();
+  }, [materialId, getFileById, navigate, toast]);
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "1",
       content:
-        "Hello! I'm ready to help you study this material on Parallel Computing. I can explain concepts, create flashcards, generate quizzes, or answer any questions you have.",
+        "Hello! I'm ready to help you study this material. I can explain concepts, create flashcards, generate quizzes, or answer any questions you have.",
       isUser: false,
       timestamp: new Date(),
       type: "text",
@@ -94,7 +161,7 @@ const StudyMaterialContent = () => {
     {
       id: "2",
       content:
-        "💡 **Study Tip**: This document covers advanced topics. I recommend starting with the motivation section and asking me to explain any unfamiliar terms.",
+        "💡 **Study Tip**: I recommend starting by reviewing the main sections and asking me to explain any unfamiliar terms.",
       isUser: false,
       timestamp: new Date(),
       type: "suggestion",
@@ -204,6 +271,33 @@ const StudyMaterialContent = () => {
     }
   };
 
+  // Show loading state while file is being loaded
+  if (loadingFile) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto" />
+          <p className="text-muted-foreground">Loading study material...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error if file data is missing
+  if (!fileData) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-4">
+          <FileText className="w-12 h-12 text-muted-foreground mx-auto" />
+          <p className="text-muted-foreground">File not found</p>
+          <Button onClick={() => navigate("/study")}>
+            Back to Study Mode
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen flex bg-background overflow-hidden">
       {/* Document Viewer - Left Side */}
@@ -244,6 +338,14 @@ const StudyMaterialContent = () => {
                 <ChevronRight className="w-5 h-5" />
               </Button>
             </div>
+
+            <Separator orientation="vertical" className="h-6" />
+
+            {/* Display file name */}
+            <div className="flex items-center gap-2 max-w-md">
+              <FileText className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm font-medium truncate">{fileData.original_name}</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -276,9 +378,9 @@ const StudyMaterialContent = () => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.open(pdfUrl, '_blank')}>
                   <Download className="w-4 h-4 mr-2" />
-                  Download PDF
+                  Download
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <Share2 className="w-4 h-4 mr-2" />
@@ -307,7 +409,7 @@ const StudyMaterialContent = () => {
                 key={key}
                 variant={studyMode === key ? "default" : "ghost"}
                 size="sm"
-                onClick={() => setStudyMode(key as any)}
+                onClick={() => setStudyMode(key as "read" | "focus" | "review")}
                 className="gap-1 h-8"
               >
                 <Icon className="w-3 h-3" />
@@ -317,46 +419,29 @@ const StudyMaterialContent = () => {
           </div>
         </div>
 
-        {/* Document Display */}
+        {/* Document Display - PDF Viewer */}
         <div className="flex-1 overflow-auto bg-muted/50 flex items-center justify-center p-8">
-          <Card
-            className={`w-full max-w-4xl aspect-[8.5/11] shadow-2xl overflow-hidden transition-all duration-300 ${
-              studyMode === "focus" ? "shadow-primary/20 ring-2 ring-primary/20" : ""
-            }`}
-          >
-            <div className="w-full h-full bg-gradient-to-br from-blue-50 to-purple-50 dark:from-blue-950 dark:to-purple-950 p-12 flex flex-col">
-              <div className="space-y-6">
-                <div className="flex items-center gap-4 mb-8">
-                  <div className="w-12 h-12 rounded-lg bg-primary/20" />
-                  <div className="w-12 h-12 rounded-lg bg-accent/20" />
-                  <div className="w-24 h-8 rounded bg-primary/10" />
-                </div>
-
-                <div className="space-y-4">
-                  <h1 className="text-3xl font-bold text-primary">
-                    Introduction to parallel computing
-                  </h1>
-                  <h2 className="text-2xl font-semibold text-foreground/80">
-                    Chapter 1- Motivation
-                  </h2>
-                  <div className="space-y-2">
-                    <p className="text-lg">Tifenn Rault</p>
-                    <p className="text-lg">Polytech Tours</p>
-                  </div>
-                </div>
-
-                <div className="flex-1 flex items-center justify-center">
-                  <p className="text-xl text-center text-muted-foreground">
-                    Based on Jorge Mendoza course
-                  </p>
-                </div>
-
-                <div className="mt-auto">
-                  <p className="text-xl text-center">2021 – 2022</p>
-                </div>
-              </div>
+          {fileData.mime_type.includes('pdf') ? (
+            <div className="w-full h-full">
+              <iframe
+                src={`${pdfUrl}#page=${currentPage}&zoom=${zoom}`}
+                className="w-full h-full border-0 rounded-lg shadow-2xl"
+                title={fileData.original_name}
+              />
             </div>
-          </Card>
+          ) : (
+            <Card className="p-12 text-center">
+              <FileText className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-semibold mb-2">Preview not available</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                This file type cannot be previewed in the browser
+              </p>
+              <Button onClick={() => window.open(pdfUrl, '_blank')}>
+                <Download className="w-4 h-4 mr-2" />
+                Download File
+              </Button>
+            </Card>
+          )}
         </div>
 
         {/* Page Navigation */}

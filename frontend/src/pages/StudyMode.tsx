@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { 
@@ -16,7 +16,10 @@ import {
   Filter,
   Grid3X3,
   List,
-  ArrowLeft
+  ArrowLeft,
+  Trash2,
+  Edit2,
+  MoreVertical
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +33,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useStudyMode } from "@/hooks/useStudyMode";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from '@/context/AuthContext';
 
 interface Space {
   id: string;
@@ -39,85 +53,97 @@ interface Space {
   lastAccessed: Date;
 }
 
-interface Material {
-  id: string;
-  name: string;
-  type: "pdf" | "video" | "audio" | "text";
-  uploadedAt: Date;
-  progress?: number;
-  size?: string;
-}
+/**
+ * Convert bytes to human-readable file size
+ * @param bytes - File size in bytes
+ * @returns Formatted string (e.g., "2.3 MB")
+ */
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+};
+
+/**
+ * Get file type icon based on MIME type
+ * @param mimeType - MIME type of the file
+ * @returns Icon component and color
+ */
+const getFileTypeInfo = (mimeType: string) => {
+  if (mimeType.includes('pdf')) {
+    return { icon: FileText, color: 'text-red-500' };
+  }
+  if (mimeType.includes('image')) {
+    return { icon: FileText, color: 'text-blue-500' };
+  }
+  if (mimeType.includes('video')) {
+    return { icon: FileText, color: 'text-purple-500' };
+  }
+  if (mimeType.includes('audio')) {
+    return { icon: FileText, color: 'text-green-500' };
+  }
+  return { icon: FileText, color: 'text-gray-500' };
+};
 
 const StudyModeContent = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const { user } = useAuth();
+  
+  // ✅ Use Study Mode hook instead of Library
+  const { 
+    files,
+    folders,
+    stats,
+    loading,
+    error,
+    uploadProgress,
+    currentFolder,
+    currentFolderInfo,
+    uploadFile,
+    deleteFile,
+    createSubfolder,
+    deleteSubfolder,
+    renameSubfolder,
+    navigateToSubfolder,
+    refreshFiles,
+    refreshSubfolders,
+  } = useStudyMode();
+
   const [isDragging, setIsDragging] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [sortBy, setSortBy] = useState<"recent" | "name" | "count">("recent");
+  
+  // Dialog states
+  const [showCreateSpace, setShowCreateSpace] = useState(false);
+  const [newSpaceName, setNewSpaceName] = useState("");
+  const [newSpaceDescription, setNewSpaceDescription] = useState("");
+  const [newSpaceColor, setNewSpaceColor] = useState("#8B5CF6");
 
-  const [spaces] = useState<Space[]>([
-    { 
-      id: "1", 
-      name: "Computer Science", 
-      contentCount: 5,
-      color: "from-blue-500/20 to-cyan-500/20",
-      lastAccessed: new Date()
-    },
-    { 
-      id: "2", 
-      name: "Mathematics", 
-      contentCount: 3,
-      color: "from-purple-500/20 to-pink-500/20",
-      lastAccessed: new Date(Date.now() - 86400000)
-    },
-    { 
-      id: "3", 
-      name: "Physics", 
-      contentCount: 8,
-      color: "from-green-500/20 to-emerald-500/20",
-      lastAccessed: new Date(Date.now() - 172800000)
-    },
-  ]);
+  /**
+   * Handle material click - navigate to study view
+   */
+  const handleMaterialClick = (fileId: string) => {
+    navigate(`/study/${fileId}`);
+  };
 
-  const [recentMaterials] = useState<Material[]>([
-    { 
-      id: "1", 
-      name: "Parallel Computing.pdf", 
-      type: "pdf", 
-      uploadedAt: new Date(),
-      progress: 45,
-      size: "2.3 MB"
-    },
-    { 
-      id: "2", 
-      name: "Data Structures.pdf", 
-      type: "pdf", 
-      uploadedAt: new Date(),
-      progress: 100,
-      size: "1.8 MB"
-    },
-    { 
-      id: "3", 
-      name: "Algorithms Lecture.pdf", 
-      type: "pdf", 
-      uploadedAt: new Date(),
-      progress: 20,
-      size: "3.1 MB"
-    },
-    { 
-      id: "4", 
-      name: "Machine Learning.pdf", 
-      type: "pdf", 
-      uploadedAt: new Date(),
-      size: "4.2 MB"
-    },
-  ]);
+  /**
+   * Handle space (subfolder) click - navigate into it
+   */
+  const handleSpaceClick = (folderId: string) => {
+    navigateToSubfolder(folderId);
+  };
 
-  const handleMaterialClick = (materialId: string) => {
-    navigate(`/study/${materialId}`);
+  /**
+   * Handle back to root
+   */
+  const handleBackToRoot = () => {
+    navigateToSubfolder(null);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -133,47 +159,131 @@ const StudyModeContent = () => {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const files = Array.from(e.dataTransfer.files);
-    handleFileUpload(files);
+    const droppedFiles = Array.from(e.dataTransfer.files);
+    handleFileUpload(droppedFiles);
   };
 
-  const handleFileUpload = (files: File[]) => {
-    setIsUploading(true);
-    setUploadProgress(0);
-    
-    // Simulate upload progress
-    const interval = setInterval(() => {
-      setUploadProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setIsUploading(false);
-          return 100;
-        }
-        return prev + 10;
+  /**
+   * Handle file upload with 'study' tag
+   */
+  const handleFileUpload = async (uploadedFiles: File[]) => {
+    for (const file of uploadedFiles) {
+      const success = await uploadFile(file, [], currentFolder || undefined);
+      
+      if (success) {
+        toast({
+          title: "File uploaded",
+          description: `${file.name} uploaded successfully`,
+        });
+      } else {
+        toast({
+          title: "Upload failed",
+          description: `Failed to upload ${file.name}`,
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  /**
+   * Create a new space (subfolder)
+   */
+  const handleCreateSpace = async () => {
+    if (!newSpaceName.trim()) {
+      toast({
+        title: "Name required",
+        description: "Please enter a space name",
+        variant: "destructive",
       });
-    }, 200);
+      return;
+    }
+
+    const success = await createSubfolder(
+      newSpaceName,
+      newSpaceDescription || undefined,
+      newSpaceColor,
+      '📁'
+    );
+
+    if (success) {
+      toast({
+        title: "Space created",
+        description: `${newSpaceName} created successfully`,
+      });
+      setShowCreateSpace(false);
+      setNewSpaceName("");
+      setNewSpaceDescription("");
+      setNewSpaceColor("#8B5CF6");
+    } else {
+      toast({
+        title: "Creation failed",
+        description: error || "Failed to create space",
+        variant: "destructive",
+      });
+    }
+  };
+
+  /**
+   * Delete a space
+   */
+  const handleDeleteSpace = async (folderId: string, folderName: string) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${folderName}"? Files will be moved to Study root.`
+    );
+    
+    if (!confirmed) return;
+
+    const success = await deleteSubfolder(folderId);
+
+    if (success) {
+      toast({
+        title: "Space deleted",
+        description: `${folderName} deleted successfully`,
+      });
+    } else {
+      toast({
+        title: "Deletion failed",
+        description: error || "Failed to delete space",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleUrlSubmit = () => {
     if (urlInput.trim()) {
-      // Process URL
+      toast({
+        title: "URL feature coming soon",
+        description: "Link import is not yet available",
+      });
       setUrlInput("");
     }
   };
 
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case "pdf": return <FileText className="w-10 h-10 text-red-500" />;
-      default: return <FileText className="w-10 h-10 text-gray-500" />;
-    }
+  const getTypeIcon = (mimeType: string) => {
+    const { icon: Icon, color } = getFileTypeInfo(mimeType);
+    return <Icon className={`w-10 h-10 ${color}`} />;
   };
 
-  const filteredMaterials = recentMaterials.filter(material =>
-    material.name.toLowerCase().includes(searchTerm.toLowerCase())
+  // ✅ Sort and filter spaces (subfolders)
+  const sortedSpaces = [...folders].sort((a, b) => {
+    switch (sortBy) {
+      case "name":
+        return a.name.localeCompare(b.name);
+      case "count":
+        return b.file_count - a.file_count;
+      case "recent":
+      default:
+        return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    }
+  });
+
+  const filteredSpaces = sortedSpaces.filter(space =>
+    space.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const filteredSpaces = spaces.filter(space =>
-    space.name.toLowerCase().includes(searchTerm.toLowerCase())
+  // Filter files based on search
+  const filteredMaterials = files.filter(file =>
+    file.original_name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -192,12 +302,31 @@ const StudyModeContent = () => {
               Back to Chat
             </Button>
             <div className="h-6 w-px bg-border" />
-            <h1 className="text-2xl font-bold bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
-              Study Mode
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
+                Study Mode
+              </h1>
+              {currentFolderInfo && (
+                <>
+                  <span className="text-muted-foreground">/</span>
+                  <span className="text-xl font-semibold">{currentFolderInfo.name}</span>
+                </>
+              )}
+            </div>
           </div>
           
           <div className="flex items-center gap-3">
+            {currentFolder && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBackToRoot}
+                className="gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back to Spaces
+              </Button>
+            )}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
@@ -221,7 +350,7 @@ const StudyModeContent = () => {
 
       <div className="max-w-6xl mx-auto p-8 space-y-12">
         {/* Upload Progress */}
-        {isUploading && (
+        {loading && uploadProgress > 0 && (
           <Card className="p-6 border-primary/50 bg-primary/5">
             <div className="flex items-center gap-4">
               <div className="flex-1">
@@ -231,6 +360,45 @@ const StudyModeContent = () => {
               <p className="text-sm text-muted-foreground">{uploadProgress}%</p>
             </div>
           </Card>
+        )}
+
+        {/* Stats Section */}
+        {stats && !currentFolder && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <FileText className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{stats.total_files}</p>
+                  <p className="text-sm text-muted-foreground">Total Files</p>
+                </div>
+              </div>
+            </Card>
+            <Card className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center">
+                  <FolderOpen className="w-6 h-6 text-accent" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{folders.length}</p>
+                  <p className="text-sm text-muted-foreground">Subjects</p>
+                </div>
+              </div>
+            </Card>
+            <Card className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                  <Upload className="w-6 h-6 text-purple-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{formatFileSize(stats.total_size)}</p>
+                  <p className="text-sm text-muted-foreground">Storage Used</p>
+                </div>
+              </div>
+            </Card>
+          </div>
         )}
 
         {/* Upload Options */}
@@ -252,7 +420,7 @@ const StudyModeContent = () => {
               <div>
                 <h3 className="font-semibold text-lg mb-1">Upload Files</h3>
                 <p className="text-sm text-muted-foreground">
-                  {isDragging ? "Drop files here" : "PDF, videos, audio files"}
+                  {isDragging ? "Drop files here" : currentFolderInfo ? `To ${currentFolderInfo.name}` : "PDF, videos, audio files"}
                 </p>
               </div>
               <Button variant="outline" className="w-full">
@@ -273,7 +441,7 @@ const StudyModeContent = () => {
           <Card className="p-6 hover:shadow-lg transition-all duration-300 cursor-pointer group border-2 hover:border-primary/50 bg-card/50 backdrop-blur-sm relative">
             <div className="absolute -top-3 right-4">
               <Badge className="bg-primary text-primary-foreground shadow-lg">
-                Popular
+                Coming Soon
               </Badge>
             </div>
             <div className="flex flex-col items-center text-center space-y-4">
@@ -311,15 +479,15 @@ const StudyModeContent = () => {
                 <h3 className="font-semibold text-lg mb-1">Record Audio</h3>
                 <p className="text-sm text-muted-foreground">Lectures, meetings, notes</p>
               </div>
-              <Button variant="outline" className="w-full">
-                Start Recording
+              <Button variant="outline" className="w-full" disabled>
+                Coming Soon
               </Button>
             </div>
           </Card>
         </div>
 
-        {/* My Spaces Section */}
-        {filteredSpaces.length > 0 && (
+        {/* My Spaces Section - Real Subfolders */}
+        {!currentFolder && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -327,14 +495,14 @@ const StudyModeContent = () => {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="sm" className="gap-1">
-                      Recent
+                      {sortBy === "recent" ? "Recent" : sortBy === "name" ? "Name A-Z" : "Most Content"}
                       <ChevronDown className="w-4 h-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    <DropdownMenuItem>Recent</DropdownMenuItem>
-                    <DropdownMenuItem>Name A-Z</DropdownMenuItem>
-                    <DropdownMenuItem>Most Content</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("recent")}>Recent</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("name")}>Name A-Z</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("count")}>Most Content</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -344,26 +512,64 @@ const StudyModeContent = () => {
               {filteredSpaces.map((space) => (
                 <Card
                   key={space.id}
-                  className="p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border hover:border-primary/50 bg-gradient-to-br from-card to-secondary/30 group"
+                  className="p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border hover:border-primary/50 bg-gradient-to-br from-card to-secondary/30 group relative"
                 >
-                  <div className="flex items-start gap-4">
-                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${space.color} flex items-center justify-center group-hover:scale-105 transition-transform`}>
-                      <FolderOpen className="w-6 h-6 text-primary" />
+                  <div 
+                    className="flex items-start gap-4"
+                    onClick={() => handleSpaceClick(space.id)}
+                  >
+                    <div 
+                      className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform"
+                      style={{ backgroundColor: `${space.color}20` }}
+                    >
+                      <FolderOpen className="w-6 h-6" style={{ color: space.color }} />
                     </div>
                     <div className="flex-1">
                       <h3 className="font-semibold text-lg mb-1">{space.name}</h3>
                       <p className="text-sm text-muted-foreground mb-2">
-                        {space.contentCount} item{space.contentCount !== 1 ? "s" : ""}
+                        {space.file_count} file{space.file_count !== 1 ? "s" : ""}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        Last accessed {space.lastAccessed.toLocaleDateString()}
-                      </p>
+                      {space.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {space.description}
+                        </p>
+                      )}
                     </div>
                   </div>
+
+                  {/* Actions Menu */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleSpaceClick(space.id)}>
+                        <FolderOpen className="w-4 h-4 mr-2" />
+                        Open
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        className="text-destructive"
+                        onClick={() => handleDeleteSpace(space.id, space.name)}
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </Card>
               ))}
 
-              <Card className="p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border-2 border-dashed hover:border-primary/50 flex items-center justify-center min-h-[120px] bg-muted/30 group">
+              {/* Create New Space Card */}
+              <Card 
+                className="p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border-2 border-dashed hover:border-primary/50 flex items-center justify-center min-h-[120px] bg-muted/30 group"
+                onClick={() => setShowCreateSpace(true)}
+              >
                 <div className="text-center space-y-2">
                   <div className="w-12 h-12 mx-auto rounded-xl bg-muted flex items-center justify-center group-hover:bg-primary/10 transition-colors">
                     <Plus className="w-6 h-6 text-muted-foreground group-hover:text-primary" />
@@ -377,12 +583,18 @@ const StudyModeContent = () => {
           </div>
         )}
 
-        {/* Recent Materials Section */}
+        {/* Recent Materials Section - Real Files */}
         {filteredMaterials.length > 0 && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-semibold">Recent Materials</h2>
-              <Button variant="ghost">View all</Button>
+              <h2 className="text-2xl font-semibold">
+                {currentFolderInfo ? `Files in ${currentFolderInfo.name}` : "Your Study Materials"}
+              </h2>
+              {!currentFolder && (
+                <Button variant="ghost" onClick={() => navigate('/library')}>
+                  View all in Library
+                </Button>
+              )}
             </div>
 
             <div className={`grid gap-4 ${viewMode === "grid" ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-4" : "grid-cols-1"}`}>
@@ -396,31 +608,31 @@ const StudyModeContent = () => {
                 >
                   <div className={`flex ${viewMode === "list" ? "items-center gap-4" : "flex-col items-center text-center space-y-4"}`}>
                     {viewMode === "grid" && (
-                      <div className="w-20 h-24 rounded-lg bg-gradient-to-br from-red-500/10 to-red-600/10 flex items-center justify-center group-hover:from-red-500/20 group-hover:to-red-600/20 transition-colors">
-                        {getTypeIcon(material.type)}
+                      <div className="w-20 h-24 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center group-hover:from-primary/20 group-hover:to-accent/20 transition-colors">
+                        {getTypeIcon(material.mime_type)}
                       </div>
                     )}
                     
                     <div className={`${viewMode === "list" ? "flex-1" : "w-full"}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        {viewMode === "list" && getTypeIcon(material.type)}
+                        {viewMode === "list" && getTypeIcon(material.mime_type)}
                         <h3 className={`font-medium ${viewMode === "list" ? "text-base" : "text-sm"} truncate`}>
-                          {material.name}
+                          {material.original_name}
                         </h3>
                       </div>
                       
                       <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
-                        <span>{material.uploadedAt.toLocaleDateString()}</span>
-                        {material.size && <span>{material.size}</span>}
+                        <span>{new Date(material.created_at).toLocaleDateString()}</span>
+                        <span>{formatFileSize(material.file_size)}</span>
                       </div>
                       
-                      {material.progress !== undefined && (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span>Progress</span>
-                            <span>{material.progress}%</span>
-                          </div>
-                          <Progress value={material.progress} className="h-1" />
+                      {material.tags && material.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {material.tags.filter(tag => tag !== 'study').slice(0, 2).map((tag, idx) => (
+                            <Badge key={idx} variant="secondary" className="text-xs">
+                              {tag}
+                            </Badge>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -439,11 +651,102 @@ const StudyModeContent = () => {
             </div>
             <h3 className="text-lg font-semibold mb-2">No results found</h3>
             <p className="text-muted-foreground">
-              Try adjusting your search terms or create new content
+              Try adjusting your search terms or upload new content
             </p>
           </div>
         )}
+
+        {/* Empty state when no files and in a folder */}
+        {filteredMaterials.length === 0 && currentFolder && !searchTerm && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
+              <FileText className="w-8 h-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-lg font-semibold mb-2">No files in this space yet</h3>
+            <p className="text-muted-foreground mb-4">
+              Upload documents to get started
+            </p>
+            <Button onClick={() => fileInputRef.current?.click()}>
+              <Upload className="w-4 h-4 mr-2" />
+              Upload Files
+            </Button>
+          </div>
+        )}
+
+        {/* Empty state when no files at root */}
+        {filteredMaterials.length === 0 && !currentFolder && !searchTerm && folders.length === 0 && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
+              <FileText className="w-8 h-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-lg font-semibold mb-2">No study materials yet</h3>
+            <p className="text-muted-foreground mb-4">
+              Create a space and upload your first document
+            </p>
+            <Button onClick={() => setShowCreateSpace(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Create Space
+            </Button>
+          </div>
+        )}
       </div>
+
+      {/* Create Space Dialog */}
+      <Dialog open={showCreateSpace} onOpenChange={setShowCreateSpace}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Space</DialogTitle>
+            <DialogDescription>
+              Create a subject space to organize your study materials
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Space Name</label>
+              <Input
+                placeholder="e.g., Mathematics, Computer Science..."
+                value={newSpaceName}
+                onChange={(e) => setNewSpaceName(e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Description (optional)</label>
+              <Input
+                placeholder="Brief description of this space"
+                value={newSpaceDescription}
+                onChange={(e) => setNewSpaceDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Color</label>
+              <div className="flex gap-2">
+                {['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'].map((color) => (
+                  <button
+                    key={color}
+                    className={`w-10 h-10 rounded-lg transition-all ${
+                      newSpaceColor === color ? 'ring-2 ring-offset-2 ring-primary' : ''
+                    }`}
+                    style={{ backgroundColor: color }}
+                    onClick={() => setNewSpaceColor(color)}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateSpace(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreateSpace} disabled={loading}>
+              Create Space
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
