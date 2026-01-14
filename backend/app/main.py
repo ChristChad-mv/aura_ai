@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request, Depends
 from starlette.middleware.cors import CORSMiddleware
 import asyncio
 from fastapi import WebSocket, WebSocketDisconnect
@@ -20,65 +20,26 @@ if settings.BACKEND_CORS_ORIGINS:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["*"],
+        max_age=3600,
     )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 @app.get("/")
-def read_root():
-    return {"Welcome to": settings.APP_NAME}
+async def read_root():
+    """
+    Point d'entrée principal qui retourne les informations sur l'application.
+    """
+    return {
+        "Welcome to": settings.APP_NAME,
+        "auth_status": "authenticated"
+    }
 
 @app.websocket("/ws/{user_id}")
 async def websocket_endpoint(
-    websocket: WebSocket, user_id: str, is_audio: bool = False
+    websocket: WebSocket,
+    user_id: str,
+    is_audio: bool = False
 ):
-    """
-    Main WebSocket endpoint at the root level for chat communication.
-    - Handles client connection and disconnection.
-    - Starts an ADK agent session via the ADKService.
-    - Manages bidirectional messaging between the client and the agent.
-    """
-    await websocket.accept()
-    print(f"Client #{user_id} connected, audio mode: {is_audio}")
-
-    # Parse is_audio from query param if provided as string
-    if isinstance(is_audio, str):
-        is_audio = is_audio.lower() == "true"
-
-    live_events, live_request_queue = await adk_service.start_agent_session(
-        user_id, is_audio
-    )
-
-    try:
-        # Start tasks for bidirectional communication
-        agent_to_client_task = asyncio.create_task(
-            adk_service.agent_to_client_messaging(websocket, live_events)
-        )
-        client_to_agent_task = asyncio.create_task(
-            adk_service.client_to_agent_messaging(websocket, live_request_queue)
-        )
-
-        # Wait for either task to complete (e.g., on disconnect)
-        done, pending = await asyncio.wait(
-            {agent_to_client_task, client_to_agent_task},
-            return_when=asyncio.FIRST_COMPLETED,
-        )
-
-        # Cancel any pending tasks to ensure a clean exit
-        for task in pending:
-            task.cancel()
-
-        # Raise any exceptions that might have occurred in the completed tasks
-        for task in done:
-            if task.exception():
-                raise task.exception()
-
-    except WebSocketDisconnect:
-        print(f"Client #{user_id} disconnected.")
-    except Exception as e:
-        print(f"An error occurred for client #{user_id}: {e}")
-    finally:
-        print(f"Closing connection and resources for client #{user_id}.")
-        # Fix: Remove the is_closed check since LiveRequestQueue doesn't have this method
-        if live_request_queue:
-            live_request_queue.close()
+    await adk_service.handle_websocket(websocket, user_id, is_audio)
