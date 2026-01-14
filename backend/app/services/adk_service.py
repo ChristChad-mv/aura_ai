@@ -15,16 +15,8 @@ from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 
-# Import the agent from the correct location
-import sys
-from pathlib import Path
-
-# Ajoute le dossier racine du projet au sys.path
-# pour permettre les imports absolus depuis d'autres dossiers comme 'aura_ai_agent'
-project_root = Path(__file__).resolve().parents[3]
-sys.path.append(str(project_root))
-
-from aura_ai_agent.aura.agent import root_agent
+# Import the agent from the integrated location
+from app.aura_agent.agent import root_agent
 
 # Load environment variables from .env
 load_dotenv(dotenv_path=Path(__file__).parent.parent / '.env')
@@ -72,7 +64,7 @@ class ADKService:
 
         # TOUJOURS démarrer en mode AUDIO (qui envoie audio + texte)
         # Le frontend choisit ce qu'il veut utiliser
-        print(f"🎙️ Starting session in AUDIO mode (sends both audio and text)")
+        # print(f"🎙️ Starting session in AUDIO mode (sends both audio and text)")
         live_events, live_request_queue = await self.start_agent_session(user_id, is_audio=True)
 
         try:
@@ -104,7 +96,8 @@ class ADKService:
             pass
         except Exception as e:
             # Gérer les erreurs inattendues
-            print(f"Error in websocket handling for user {user_id}: {str(e)}")
+            # print(f"Error in websocket handling for user {user_id}: {str(e)}")
+            pass
         finally:
             # Nettoyer les ressources
             if live_request_queue:
@@ -127,6 +120,9 @@ class ADKService:
             user_id=user_id,
             session_id=user_id
         )
+
+        # Store user_id in session state so it's available in callbacks
+        session.state["user_id"] = user_id
 
         # Initialize the runner with the root agent
         runner = Runner(
@@ -245,7 +241,7 @@ class ADKService:
                 # Ignore mode switch messages - we always stay in AUDIO mode
                 # The frontend decides what to do with the audio/text it receives
                 if message.get("action") == "switch_mode":
-                    print(f"📱 Frontend switched to: {'AUDIO' if message.get('is_audio') else 'TEXT'} mode")
+                    # print(f"📱 Frontend switched to: {'AUDIO' if message.get('is_audio') else 'TEXT'} mode")
                     continue
                 
                 mime_type = message.get("mime_type")
@@ -291,16 +287,18 @@ class ADKService:
                         content = types.Content(role=role, parts=parts)
                         live_request_queue.send_content(content=content)
                         
-                        print(f"File processed: {mime_type}, size: {len(file_data)} bytes")
+                        # print(f"File processed: {mime_type}, size: {len(file_data)} bytes")
                         
                     except Exception as e:
-                        print(f"Error processing file: {e}")
+                        # print(f"Error processing file: {e}")
+                        pass
 
                 elif mime_type:
-                    print(f"Unknown MIME type: {mime_type}")
+                    # print(f"Unknown MIME type: {mime_type}")
+                    pass
                      
             except Exception as e:
-                print(f"Error in client_to_agent_messaging: {e}")
+                # print(f"Error in client_to_agent_messaging: {e}")
                 break
 
     async def get_session_history(self, session_id: str):

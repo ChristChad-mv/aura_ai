@@ -52,19 +52,19 @@ class VertexRAGService:
     def _ensure_corpus_exists(self):
         """Vérifie que le corpus global existe, sinon le crée"""
         try:
-            logger.info(f"🔍 Recherche du corpus global: {self.corpus_name}")
-            logger.info(f"📍 Project: {self.project_id}, Location: {self.location}")
+            # logger.info(f"🔍 Recherche du corpus global: {self.corpus_name}")
+            # logger.info(f"📍 Project: {self.project_id}, Location: {self.location}")
             
             # Lister les corpus existants
             corpus_list = list(rag.list_corpora())
-            logger.info(f"📋 {len(corpus_list)} corpus trouvé(s)")
+            # logger.info(f"📋 {len(corpus_list)} corpus trouvé(s)")
             
             # Chercher le corpus global
             for corpus in corpus_list:
-                logger.info(f"🔎 Corpus: {corpus.display_name} - {corpus.name}")
+                # logger.info(f"🔎 Corpus: {corpus.display_name} - {corpus.name}")
                 if self.corpus_name in corpus.name or self.corpus_name == corpus.display_name:
                     self.corpus_resource_name = corpus.name
-                    logger.info(f"✅ Corpus global trouvé: {self.corpus_resource_name}")
+                    # logger.info(f"✅ Corpus global trouvé: {self.corpus_resource_name}")
                     return
             
             # Si pas trouvé, créer le corpus (avec RagVectorDbConfig)

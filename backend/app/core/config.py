@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     # OAuth settings - Google Services
     OAUTH_CLIENT_ID_GOOGLE: str = Field("", env="OAUTH_CLIENT_ID_GOOGLE")
     OAUTH_CLIENT_SECRET_GOOGLE: str = Field("", env="OAUTH_CLIENT_SECRET_GOOGLE")
+
+    GOOGLE_TOKEN_URI: str = Field("https://oauth2.googleapis.com/token", env="GOOGLE_TOKEN_URI")
     
     # Service integration settings
     SERVICE_VALIDATION_ENABLED: bool = Field(True, env="SERVICE_VALIDATION_ENABLED")
