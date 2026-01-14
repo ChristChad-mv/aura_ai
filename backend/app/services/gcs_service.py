@@ -54,8 +54,9 @@ class GCSService:
     
     def _generate_signed_url(self, blob_name: str, expiration: datetime) -> str:
         """
-        Génère une URL signée en utilisant l'API IAM signBlob
-        Cette méthode fonctionne sur Cloud Run sans clé privée
+        Génère une URL signée.
+        - En DEVELOPMENT: utilise la clé privée du service account
+        - En PRODUCTION (Cloud Run): utilise l'API IAM signBlob
         
         Args:
             blob_name: Nom du blob (path dans GCS)
@@ -64,27 +65,35 @@ class GCSService:
         Returns:
             URL signée
         """
+        blob = self.bucket.blob(blob_name)
+        
+        # En développement local, utiliser la clé privée
+        if settings.ENVIRONMENT == "development":
+            # Utilise automatiquement les credentials depuis GOOGLE_APPLICATION_CREDENTIALS
+            # qui pointe vers service-account.json avec la clé privée
+            url = blob.generate_signed_url(
+                version="v4",
+                expiration=expiration,
+                method="GET",
+            )
+            return url
+        
+        # En production (Cloud Run), utiliser l'API IAM signBlob
         import google.auth
-        from google.auth.transport import requests as auth_requests
         import google.auth.iam
         import google.auth.transport.requests
         
-        # Utiliser le service account email depuis la config
         service_account_email = settings.GCS_SERVICE_ACCOUNT_EMAIL
         
         if not service_account_email:
-            # Fallback: essayer de détecter automatiquement
             credentials, project = google.auth.default()
             if hasattr(credentials, 'service_account_email'):
                 service_account_email = credentials.service_account_email
             else:
                 raise ValueError("GCS_SERVICE_ACCOUNT_EMAIL must be set in environment variables")
         
-        # Obtenir les credentials actuels
         credentials, project = google.auth.default()
         
-        # Créer un signer IAM qui utilise l'API signBlob
-        # Ceci fonctionne sur Cloud Run car il utilise l'API au lieu d'une clé privée
         request = google.auth.transport.requests.Request()
         signing_credentials = google.auth.iam.Signer(
             request=request,
@@ -92,8 +101,6 @@ class GCSService:
             service_account_email=service_account_email
         )
         
-        # Générer l'URL signée avec le signer IAM
-        blob = self.bucket.blob(blob_name)
         url = blob.generate_signed_url(
             version="v4",
             expiration=expiration,
