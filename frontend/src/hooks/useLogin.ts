@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useToast } from './use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { apiPost, apiGet } from '@/lib/api';
 
 interface LoginCredentials {
   email: string;
@@ -18,16 +19,9 @@ export const useLogin = () => {
   const login = async ({ email, password }: LoginCredentials) => {
     try {
       setIsLoading(true);
-      const response = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          password,
-        }),
-        credentials: 'include', // Ajouter cette option pour envoyer et recevoir les cookies
+      const response = await apiPost('/api/v1/auth/login', {
+        email: email.trim().toLowerCase(),
+        password,
       });
 
       const data = await response.json();
@@ -66,10 +60,7 @@ export const useLogin = () => {
     try {
       setIsLoading(true);
       // Get the authorization URL from backend
-      const response = await fetch('/api/v1/auth/flow/authorize/google', {
-        method: 'GET',
-        credentials: 'include',
-      });
+      const response = await apiGet('/api/v1/auth/flow/authorize/google');
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Failed to initialize Google login');
       // Redirect to Supabase OAuth flow

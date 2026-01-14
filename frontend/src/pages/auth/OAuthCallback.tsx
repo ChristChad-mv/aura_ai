@@ -2,12 +2,13 @@ import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { apiPost } from "@/lib/api";
 
 export default function OAuthCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { updateSession } = useAuth();
+  const { refetchUser } = useAuth();
 
   useEffect(() => {
     const handleCallback = async () => {
@@ -37,31 +38,25 @@ export default function OAuthCallback() {
 
       try {
         // Valider la session avec notre backend
-        const response = await fetch("/api/v1/auth/flow/validate", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            access_token,
-            refresh_token,
-          }),
-          credentials: "include",
+        const response = await apiPost("/api/v1/auth/flow/validate", {
+          access_token,
+          refresh_token,
         });
 
         if (!response.ok) {
           throw new Error("Failed to validate session");
         }
 
-        // Mettre à jour le contexte d'authentification avec le nouveau token
-        await updateSession(access_token, refresh_token);
+        // Mettre à jour le contexte d'authentification
+        await refetchUser();
 
         toast({
           title: "Authentication Successful",
           description: "You have been successfully authenticated!",
         });
 
-        // La redirection sera gérée par AuthContext
+        // Rediriger vers la page d'accueil
+        navigate("/");
       } catch (err) {
         console.error("Error during OAuth callback:", err);
         toast({
@@ -74,7 +69,7 @@ export default function OAuthCallback() {
     };
 
     handleCallback();
-  }, [searchParams, navigate, toast, updateSession]);
+  }, [searchParams, navigate, toast, refetchUser]);
 
   return (
     <div className="h-screen w-screen flex items-center justify-center">

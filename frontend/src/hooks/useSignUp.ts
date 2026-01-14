@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from './use-toast';
+import { apiPost } from '@/lib/api';
 
 // useSignUp: Hook for handling user registration and Google sign up
 // All comments are in English and code is cleaned up for readability
@@ -20,18 +21,11 @@ export const useSignUp = () => {
   const signUp = async ({ email, password, firstName, lastName }: SignUpData) => {
     try {
       setIsLoading(true);
-      const response = await fetch('/api/v1/auth/signup', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          password,
-          first_name: firstName,
-          last_name: lastName
-        }),
-        credentials: 'include',
+      const response = await apiPost('/api/v1/auth/signup', {
+        email: email.trim().toLowerCase(),
+        password,
+        first_name: firstName,
+        last_name: lastName
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Signup failed');
@@ -62,10 +56,7 @@ export const useSignUp = () => {
   const signUpWithGoogle = async () => {
     try {
       setIsLoading(true);
-      const response = await fetch('/api/v1/auth/google', {
-        method: 'POST',
-        credentials: 'include',
-      });
+      const response = await apiPost('/api/v1/auth/google');
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Google signup failed');
       // Redirection is handled by the backend

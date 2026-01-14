@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
+import { apiPost } from '@/lib/api';
 import supabase from '../../../supabaseClient';
 
 export default function AuthCallback() {
@@ -35,18 +36,15 @@ export default function AuthCallback() {
 
       try {
         // Envoyer le code au backend pour l'échanger
-        const response = await fetch(`/api/v1/oauth/callback/${serviceId}`, {
-          method: 'POST',
+        const response = await apiPost(`/api/v1/oauth/callback/${serviceId}`, {
+          code,
+          state,
+          stored_state: storedState,
+          redirect_uri: `${window.location.origin}/auth/callback`
+        }, {
           headers: {
-            'Content-Type': 'application/json',
             'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
-          },
-          body: JSON.stringify({
-            code,
-            state,
-            stored_state: storedState,
-            redirect_uri: `${window.location.origin}/auth/callback`
-          })
+          }
         });
 
         if (!response.ok) {

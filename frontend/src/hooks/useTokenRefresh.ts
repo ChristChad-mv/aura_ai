@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from './use-toast';
+import { apiPost } from '@/lib/api';
 
 // Hook désactivé pour le moment, nous n'utilisons pas le rafraîchissement automatique des tokens
 export const useTokenRefresh = () => {

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback } from 'rea
 import { User } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
+import { apiGet, apiPost } from '@/lib/api';
 
 interface AuthContextType {
   user: User | null;
@@ -26,13 +27,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Refetch user info from API (memoized with useCallback)
   const refetchUser = useCallback(async () => {
     try {
-      const response = await fetch('/api/v1/users/me', {
-        method: "GET",
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        credentials: 'include'
-      });
+      const response = await apiGet('/api/v1/users/me');
       
       if (!response.ok) {
         if (response.status === 401) {
@@ -91,10 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Sign out the user
   const signOut = async () => {
     try {
-      await fetch('/api/v1/auth/logout', {
-        method: 'POST',
-        credentials: 'include'
-      });
+      await apiPost('/api/v1/auth/logout');
       setUser(null);
       setIsAuthenticated(false);
       // Clear localStorage on signout
