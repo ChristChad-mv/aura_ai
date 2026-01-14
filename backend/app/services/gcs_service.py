@@ -11,6 +11,8 @@ from datetime import datetime, timedelta
 
 from google.cloud import storage
 from google.cloud.exceptions import NotFound
+from google.auth import compute_engine, iam
+from google.auth.transport import requests as auth_requests
 from PIL import Image
 import fitz  # PyMuPDF pour les PDFs
 
@@ -49,6 +51,43 @@ class GCSService:
             self.client = None
             self.bucket = None
             self.gcs_enabled = False
+    
+    def _generate_signed_url(self, blob_name: str, expiration: datetime) -> str:
+        """
+        Génère une URL signée en utilisant IAM pour signer
+        Cette méthode fonctionne sur Cloud Run sans clé privée
+        
+        Args:
+            blob_name: Nom du blob (path dans GCS)
+            expiration: Date d'expiration
+        
+        Returns:
+            URL signée
+        """
+        from google.auth import compute_engine
+        from google.auth.transport import requests as auth_requests
+        import google.auth
+        
+        # Utiliser le service account email depuis la config
+        service_account_email = settings.GCS_SERVICE_ACCOUNT_EMAIL
+        
+        if not service_account_email:
+            # Fallback: essayer de détecter automatiquement
+            credentials, project = google.auth.default()
+            if hasattr(credentials, 'service_account_email'):
+                service_account_email = credentials.service_account_email
+            else:
+                raise ValueError("GCS_SERVICE_ACCOUNT_EMAIL must be set in environment variables")
+        
+        # Générer l'URL signée avec IAM
+        blob = self.bucket.blob(blob_name)
+        url = blob.generate_signed_url(
+            version="v4",
+            expiration=expiration,
+            method="GET",
+            service_account_email=service_account_email,
+        )
+        return url
     
     async def upload_file(
         self, 
@@ -98,12 +137,9 @@ class GCSService:
                 content_type=content_type  # ✅ Passer le content_type ICI
             )
             
-            # Générer URL signée (valide 24h)
+            # Générer URL signée (valide 24h) en utilisant IAM
             expiration_time = datetime.utcnow() + timedelta(hours=24)
-            signed_url = blob.generate_signed_url(
-                expiration=expiration_time,  # Utiliser un timestamp absolu
-                method='GET'
-            )
+            signed_url = self._generate_signed_url(gcs_path, expiration_time)
             
             # Créer thumbnail si c'est une image ou PDF
             thumbnail_url = None
@@ -216,12 +252,9 @@ class GCSService:
             thumb_blob.content_type = 'image/jpeg'
             thumb_blob.upload_from_string(thumb_content)
             
-            # Générer URL signée avec datetime absolu
+            # Générer URL signée avec IAM
             expiration_time = datetime.utcnow() + timedelta(days=7)
-            thumb_url = thumb_blob.generate_signed_url(
-                expiration=expiration_time,
-                method='GET'
-            )
+            thumb_url = self._generate_signed_url(thumb_path, expiration_time)
             
             return thumb_url, metadata
             
@@ -269,12 +302,9 @@ class GCSService:
                 thumb_blob.content_type = 'image/png'
                 thumb_blob.upload_from_string(thumb_content)
                 
-                # Générer URL signée avec datetime absolu
+                # Générer URL signée avec IAM
                 expiration_time = datetime.utcnow() + timedelta(days=7)
-                thumb_url = thumb_blob.generate_signed_url(
-                    expiration=expiration_time,
-                    method='GET'
-                )
+                thumb_url = self._generate_signed_url(thumb_path, expiration_time)
                 
                 return thumb_url, metadata
             
@@ -304,9 +334,6 @@ class GCSService:
             blob = self.bucket.blob(path)
             
             expiration_time = datetime.utcnow() + timedelta(hours=expiration_hours)
-            return blob.generate_signed_url(
-                expiration=expiration_time,  # Utiliser un timestamp absolu
-                method='GET'
-            )
+            return self._generate_signed_url(gcs_path, expiration_time)
         except Exception as e:
             raise Exception(f"Erreur rafraîchissement URL: {str(e)}")

@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     GOOGLE_CLOUD_STAGING_BUCKET: str = Field("", env="GOOGLE_CLOUD_STAGING_BUCKET")
     GCS_BUCKET_NAME: str = Field("", env="GOOGLE_CLOUD_STAGING_BUCKET")  # Alias
     GCS_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
+    GCS_SERVICE_ACCOUNT_EMAIL: str = Field("", env="GCS_SERVICE_ACCOUNT_EMAIL")
     
     # Service Account - Gestion locale vs production
     GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = Field(None, env="GOOGLE_APPLICATION_CREDENTIALS")
