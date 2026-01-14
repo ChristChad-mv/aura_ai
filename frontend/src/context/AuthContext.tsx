@@ -1,25 +1,49 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { User, Session } from '@supabase/supabase-js';
+import { User } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 
 // AuthContext provides authentication state and actions for the app
-// All comments are now in English and code is cleaned up for readability
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  isAuthenticated: boolean;
   signOut: () => Promise<void>;
-  refetchUser: () => Promise<void>;
-}
+  refreshSession: () => Promise<boolean>;
+  refetchUser: () => Promise<void>;}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Function to refresh the access token
+  const refreshSession = useCallback(async (): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/v1/auth/refresh', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        setIsAuthenticated(false);
+        setUser(null);
+        return false;
+      }
+      
+      return true;
+    } catch (error) {
+      console.error('Failed to refresh token:', error);
+      setIsAuthenticated(false);
+      setUser(null);
+      return false;
+    }
+  }, []);
 
   // Refetch user info from API (memoized with useCallback)
   const refetchUser = useCallback(async () => {
@@ -31,34 +55,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
         credentials: 'include'
       });
+      
       if (!response.ok) {
         if (response.status === 401) {
+          // Try to refresh the token
+          const refreshed = await refreshSession();
+          if (refreshed) {
+            // Try again after refreshing
+            return refetchUser();
+          }
           setUser(null);
+          setIsAuthenticated(false);
           return;
         }
         throw new Error('Failed to fetch user information');
       }
+      
       const userData = await response.json();
       setUser(userData);
-      console.log(userData);
+      setIsAuthenticated(true);
     } catch (err) {
-      toast({
-        title: "Failed to get user info",
-        description: err.message,
-        variant: "destructive",
-      });
+      // Éviter d'afficher un toast d'erreur pour les vérifications silencieuses
+      console.error("Failed to get user info:", err);
       setUser(null);
+      setIsAuthenticated(false);
     }
-  }, [toast]);
+  }, [refreshSession]);
 
+  // Vérifier seulement si des cookies d'authentification existent au chargement
   useEffect(() => {
-    const checkUserSession = async () => {
-      setLoading(true);
-      await refetchUser();
-      setLoading(false);
+    const checkCookies = () => {
+      // Vérification simple des cookies sans faire d'appel API
+      const hasCookies = document.cookie.includes('access_token') || 
+                         document.cookie.includes('refresh_token');
+      
+      // Si aucun cookie, pas besoin d'essayer de récupérer la session
+      if (!hasCookies) {
+        setLoading(false);
+        return;
+      }
+      
+      // Si des cookies existent, alors essayer de récupérer la session
+      refetchUser().finally(() => {
+        setLoading(false);
+      });
     };
-    checkUserSession();
+    
+    checkCookies();
   }, [refetchUser]);
+
+  // Set up a token refresh interval - refresh every 45 minutes to stay ahead of the 1 hour expiration
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    
+    const refreshInterval = setInterval(() => {
+      refreshSession();
+    }, 45 * 60 * 1000); // 45 minutes
+    
+    return () => clearInterval(refreshInterval);
+  }, [isAuthenticated, refreshSession]);
 
   // Sign out the user
   const signOut = async () => {
@@ -68,25 +123,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         credentials: 'include'
       });
       setUser(null);
+      setIsAuthenticated(false);
       navigate('/login');
       toast({
         title: "Logged out", 
-        description: "You successfully log out."
-      })
+        description: "You successfully logged out."
+      });
     } catch (error) {
       console.error('Auth error:', error);
-    toast({
-      title: "Authentication Error",
-      description: error.message,
-      variant: "destructive",
-    });
+      toast({
+        title: "Authentication Error",
+        description: error.message,
+        variant: "destructive",
+      });
+      // Still clear user state on error
+      setUser(null);
+      setIsAuthenticated(false);
     }
   };
 
   const value = {
     user,
     loading,
+    isAuthenticated,
     signOut,
+    refreshSession,
     refetchUser
   };
 
