@@ -1,16 +1,17 @@
 """
-Service pour gérer Vertex AI RAG (Retrieval-Augmented Generation)
+Service pour gérer File Search (Gemini Developer API)
+
+File Search permet l'indexation et la recherche sémantique de documents.
+Utilise l'API Gemini Developer (pas Vertex AI) avec File Search Stores.
 """
 
 import logging
 from typing import Dict, Any, List, Optional
 from datetime import datetime
+import time
 
-import vertexai
-from vertexai import rag
 from google import genai
-from google.genai.types import GenerateContentConfig, Retrieval, Tool, VertexRagStore
-
+from google.genai import types
 from ..core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -18,80 +19,71 @@ logger = logging.getLogger(__name__)
 
 class VertexRAGService:
     """
-    Service pour gérer l'indexation et les requêtes Vertex AI RAG
+    Service pour gérer File Search (Gemini Developer API)
     
     Architecture:
-    - 1 corpus global pour toute l'application
+    - 1 File Search Store global pour toute l'application
     - Chaque document indexé avec metadata: {user_id, file_id, original_name}
-    - Queries filtrées par user_id
+    - Queries filtrées par user_id via metadata_filter
     """
     
     def __init__(self):
-        """Initialise le service Vertex AI RAG"""
-        self.project_id = settings.GCP_PROJECT_ID
-        self.location = "europe-west4"
-        self.corpus_name = "aura_global_corpus"  # Corpus global unique
+        """Initialise le service File Search (sans bloquer)"""
+        self.store_display_name = "aura_global_stores"  # Store global unique
         
-        # Initialiser Vertex AI
-        vertexai.init(
-            project=self.project_id,
-            location=self.location
-        )
-        
-        # Initialiser le client Google GenAI
+        # Initialiser le client Google GenAI en mode Developer API (pas Vertex AI)
+        # File Search n'est supporté QUE sur l'API Developer, pas sur Vertex AI
+        # IMPORTANT: Passer vertexai=False explicitement pour forcer le mode Developer
         self.client = genai.Client(
-            vertexai=True,
-            project=self.project_id,
-            location=self.location
+            api_key=settings.GOOGLE_API_KEY,  # Clé API Gemini Developer
+            vertexai=False  # Force le mode Gemini Developer API
         )
         
-        # Vérifier/créer le corpus global au démarrage
-        self.corpus_resource_name = None
-        self._ensure_corpus_exists()
+        # Ne pas vérifier/créer le store au démarrage (lazy loading)
+        # Cela évite de bloquer l'initialisation du WebSocket
+        self.file_search_store_name = None
+        self._store_initialized = False
     
-    def _ensure_corpus_exists(self):
-        """Vérifie que le corpus global existe, sinon le crée"""
+    def _ensure_store_exists(self) -> None:
+        """Vérifie que le File Search Store existe, sinon le crée (lazy loading)"""
+        # Si déjà initialisé, ne rien faire
+        if self._store_initialized:
+            return
+            
         try:
-            # logger.info(f"🔍 Recherche du corpus global: {self.corpus_name}")
-            # logger.info(f"📍 Project: {self.project_id}, Location: {self.location}")
+            # Lister les stores existants pour vérifier si le nôtre existe
+            logger.info(f"🔍 Recherche du File Search Store: {self.store_display_name}")
             
-            # Lister les corpus existants
-            corpus_list = list(rag.list_corpora())
-            # logger.info(f"📋 {len(corpus_list)} corpus trouvé(s)")
+            found_store = None
+            for store in self.client.file_search_stores.list():
+                if store.display_name == self.store_display_name:
+                    found_store = store
+                    break
             
-            # Chercher le corpus global
-            for corpus in corpus_list:
-                # logger.info(f"🔎 Corpus: {corpus.display_name} - {corpus.name}")
-                if self.corpus_name in corpus.name or self.corpus_name == corpus.display_name:
-                    self.corpus_resource_name = corpus.name
-                    # logger.info(f"✅ Corpus global trouvé: {self.corpus_resource_name}")
-                    return
-            
-            # Si pas trouvé, créer le corpus (avec RagVectorDbConfig)
-            logger.info(f"📦 Création du corpus global: {self.corpus_name}")
-            logger.info(f"🔧 Modèle d'embedding: {settings.EMBEDDING_MODEL}")
-            
-            corpus = rag.create_corpus(
-                display_name=self.corpus_name,
-                description="Global corpus for all Aura AI user documents",
-                backend_config=rag.RagVectorDbConfig(
-                    rag_embedding_model_config=rag.RagEmbeddingModelConfig(
-                        vertex_prediction_endpoint=rag.VertexPredictionEndpoint(
-                            publisher_model=settings.EMBEDDING_MODEL
-                        )
+            if found_store:
+                self.file_search_store_name = found_store.name
+                logger.info(f"✅ File Search Store trouvé: {self.file_search_store_name}")
+            else:
+                # Créer le store s'il n'existe pas
+                logger.info(f"📦 Création du File Search Store: {self.store_display_name}")
+                file_search_store = self.client.file_search_stores.create(
+                    config=types.CreateFileSearchStoreConfig(
+                        display_name=self.store_display_name
                     )
                 )
-            )
-            self.corpus_resource_name = corpus.name
-            logger.info(f"✅ Corpus créé: {self.corpus_resource_name}")
+                self.file_search_store_name = file_search_store.name
+                logger.info(f"✅ File Search Store créé: {self.file_search_store_name}")
             
+            self._store_initialized = True
+                        
         except Exception as e:
-            logger.error(f"❌ Erreur lors de la vérification du corpus: {e}")
+            logger.error(f"❌ Erreur lors de la vérification/création du File Search Store: {e}")
             logger.exception("Détails complets de l'erreur:")
-            # En développement, on peut continuer sans corpus
+            # En développement, on peut continuer sans store
             if settings.ENVIRONMENT == "development":
-                logger.warning("⚠️ Mode développement: corpus non disponible")
-                self.corpus_resource_name = None
+                logger.warning("⚠️ Mode développement: File Search Store non disponible")
+                self.file_search_store_name = None
+                self._store_initialized = True  # Marquer comme initialisé pour éviter de réessayer
             else:
                 raise
     
@@ -103,54 +95,103 @@ class VertexRAGService:
         file_name: str
     ) -> Dict[str, Any]:
         """
-        Indexe un document GCS dans le corpus global Vertex AI RAG
+        Indexe un document depuis GCS dans le File Search Store
         
         Args:
-            gcs_path: Chemin GCS complet (gs://bucket/path)
+            gcs_path: Chemin GCS du fichier (gs://bucket/path/file.pdf)
             user_id: ID de l'utilisateur propriétaire
             file_id: ID du fichier dans Supabase
             file_name: Nom original du fichier
             
         Returns:
-            Dict avec rag_file_id et autres infos
+            Dict avec document_id et autres infos
         """
+        import tempfile
+        import os
+        from google.cloud import storage
+        
+        # Vérifier que le store existe (lazy loading)
+        self._ensure_store_exists()
+        
         try:
-            if not self.corpus_resource_name:
-                raise Exception("Corpus global non disponible")
+            if not self.file_search_store_name:
+                raise Exception("File Search Store non disponible")
             
-            logger.info(f"📄 Indexation document: {file_name} ({gcs_path})")
+            logger.info(f"📄 Téléchargement depuis GCS: {gcs_path}")
             
-            # Importer le fichier dans le corpus avec metadata
-            rag_file = rag.import_files(
-                corpus_name=self.corpus_resource_name,
-                paths=[gcs_path],
-                transformation_config=rag.TransformationConfig(
-                    chunking_config=rag.ChunkingConfig(
-                        chunk_size=1024, 
-                        chunk_overlap=256,
+            # Parser le GCS path
+            if not gcs_path.startswith("gs://"):
+                raise ValueError(f"GCS path invalide: {gcs_path}")
+            
+            path_parts = gcs_path[5:].split("/", 1)
+            bucket_name = path_parts[0]
+            blob_path = path_parts[1]
+            
+            # Télécharger depuis GCS vers un fichier temporaire
+            storage_client = storage.Client()
+            bucket = storage_client.bucket(bucket_name)
+            blob = bucket.blob(blob_path)
+            
+            # Créer un fichier temporaire
+            with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file_name)[1]) as tmp_file:
+                temp_path = tmp_file.name
+                blob.download_to_filename(temp_path)
+                logger.info(f"✅ Fichier téléchargé localement: {temp_path}")
+            
+            try:
+                # Upload dans le File Search Store avec metadata
+                logger.info(f"📤 Upload vers File Search Store: {file_name}")
+                operation = self.client.file_search_stores.upload_to_file_search_store(
+                    file=temp_path,
+                    file_search_store_name=self.file_search_store_name,
+                    config=types.UploadToFileSearchStoreConfig(
+                        display_name=file_name,
+                        custom_metadata=[
+                            types.CustomMetadata(key="user_id", string_value=user_id),
+                            types.CustomMetadata(key="file_id", string_value=file_id),
+                            types.CustomMetadata(key="original_name", string_value=file_name)
+                        ],
+                        chunking_config=types.ChunkingConfig(
+                            white_space_config=types.WhiteSpaceConfig(
+                                max_tokens_per_chunk=200,
+                                max_overlap_tokens=20
+                            )
+                        )
                     )
-                ),
-                max_embedding_requests_per_min=900,  # Rate limit
-            )
-            
-            # Extraire le rag_file_id (resource name)
-            rag_file_id = rag_file.name if hasattr(rag_file, 'name') else str(rag_file)
-            
-            # TODO: Ajouter metadata (user_id, file_id) au fichier RAG
-            # Note: Vertex AI RAG ne supporte pas encore les metadata custom
-            # Solution: On stocke le mapping dans Supabase (déjà fait avec user_files.rag_file_id)
-            
-            logger.info(f"✅ Document indexé: {rag_file_id}")
-            
-            return {
-                "rag_file_id": rag_file_id,
-                "corpus_id": self.corpus_resource_name,
-                "gcs_path": gcs_path,
-                "indexed_at": datetime.utcnow().isoformat()
-            }
+                )
+                
+                # Attendre que l'import soit terminé
+                logger.info(f"⏳ Attente de la fin de l'import (operation: {operation.name})...")
+                while not operation.done:
+                    time.sleep(2)
+                    operation = self.client.operations.get(operation)
+                
+                # Extraire le document_id du résultat
+                document_id = operation.name if hasattr(operation, 'name') else str(operation)
+                
+                logger.info(f"✅ Document indexé: {document_id}")
+                
+                return {
+                    "document_id": document_id,
+                    "file_search_store": self.file_search_store_name,
+                    "file_name": file_name,
+                    "indexed_at": datetime.utcnow().isoformat(),
+                    # Garder la compatibilité avec l'ancien format
+                    "corpus_id": self.file_search_store_name,
+                    "rag_file_id": document_id
+                }
+                
+            finally:
+                # Nettoyer le fichier temporaire
+                try:
+                    os.unlink(temp_path)
+                    logger.info(f"🗑️ Fichier temporaire supprimé: {temp_path}")
+                except Exception as cleanup_error:
+                    logger.warning(f"⚠️ Erreur nettoyage fichier temporaire: {cleanup_error}")
             
         except Exception as e:
-            logger.error(f"❌ Erreur indexation RAG: {e}")
+            logger.error(f"❌ Erreur indexation File Search: {e}")
+            logger.exception("Détails:")
             raise Exception(f"Erreur lors de l'indexation du document: {str(e)}")
     
     async def query_document(
@@ -158,70 +199,117 @@ class VertexRAGService:
         question: str,
         user_id: str,
         file_id: Optional[str] = None,
-        top_k: int = 10
+        top_k: int = 10,
+        max_retries: int = 3
     ) -> Dict[str, Any]:
         """
-        Pose une question sur les documents d'un utilisateur
+        Pose une question sur les documents d'un utilisateur via File Search
         
         Args:
             question: Question de l'utilisateur
             user_id: ID de l'utilisateur (pour filtrer ses documents)
             file_id: ID du fichier spécifique (optionnel, pour filtrer sur 1 doc)
             top_k: Nombre de chunks à récupérer
+            max_retries: Nombre de tentatives en cas d'erreur 503
             
         Returns:
             Dict avec la réponse et les citations
         """
+        # Vérifier que le store existe (lazy loading)
+        self._ensure_store_exists()
+        
         try:
-            if not self.corpus_resource_name:
-                raise Exception("Corpus global non disponible")
+            if not self.file_search_store_name:
+                raise Exception("File Search Store non disponible")
             
-            logger.info(f"❓ Question RAG: {question[:100]}...")
+            logger.info(f"❓ Question File Search: {question[:100]}...")
             
-            # Créer le RAG retrieval tool (comme dans ton notebook)
-            rag_retrieval_tool = Tool(
-                retrieval=Retrieval(
-                    vertex_rag_store=VertexRagStore(
-                        rag_corpora=[self.corpus_resource_name],
-                        similarity_top_k=top_k,
-                        vector_distance_threshold=0.5,
+            # Construire le metadata filter pour filtrer par user_id
+            metadata_filter = f'user_id="{user_id}"'
+            if file_id:
+                metadata_filter += f' AND file_id="{file_id}"'
+            
+            logger.info(f"🔍 Filtre metadata: {metadata_filter}")
+            
+            # Retry avec backoff exponentiel en cas d'erreur 503
+            last_error = None
+            for attempt in range(max_retries):
+                try:
+                    # Utiliser File Search avec le File Search Store
+                    response = self.client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=question,
+                        config=types.GenerateContentConfig(
+                            temperature=0.1,
+                            tools=[
+                                types.Tool(
+                                    file_search=types.FileSearch(
+                                        file_search_store_names=[self.file_search_store_name],
+                                        metadata_filter=metadata_filter
+                                    )
+                                )
+                            ]
+                        )
                     )
-                )
-            )
-            
-            # Utiliser genai.Client pour générer la réponse avec RAG
-            response = self.client.models.generate_content(
-                model=settings.MODEL_ID,
-                contents=question,
-                config=GenerateContentConfig(tools=[rag_retrieval_tool]),
-            )
+                    # Si succès, sortir de la boucle
+                    break
+                    
+                except Exception as e:
+                    last_error = e
+                    error_msg = str(e)
+                    
+                    # Si erreur 503 (UNAVAILABLE), retry avec backoff
+                    if "503" in error_msg or "UNAVAILABLE" in error_msg or "overloaded" in error_msg.lower():
+                        if attempt < max_retries - 1:
+                            wait_time = (2 ** attempt) * 2  # 2s, 4s, 8s
+                            logger.warning(f"⚠️ Modèle surchargé (tentative {attempt + 1}/{max_retries}). Nouvelle tentative dans {wait_time}s...")
+                            time.sleep(wait_time)
+                            continue
+                        else:
+                            logger.error(f"❌ Modèle surchargé après {max_retries} tentatives")
+                            raise Exception(f"Le modèle {settings.MODEL_ID} est surchargé. Essayez de changer de modèle (ex: gemini-2.0-flash-exp) ou réessayez plus tard.")
+                    else:
+                        # Autre erreur, ne pas retry
+                        raise
             
             # Extraire la réponse
-            answer_text = response.text
+            answer_text = response.text if hasattr(response, 'text') else str(response)
             
-            # Extraire les citations si disponibles
+            # Extraire les citations depuis grounding_metadata
             citations = []
-            if hasattr(response, 'grounding_metadata') and response.grounding_metadata:
-                grounding_metadata = response.grounding_metadata
-                if hasattr(grounding_metadata, 'grounding_chunks'):
-                    for chunk in grounding_metadata.grounding_chunks:
-                        citations.append({
-                            "content": getattr(chunk, 'content', 'N/A'),
-                            "source": getattr(chunk, 'uri', None)
-                        })
+            if hasattr(response, 'candidates') and response.candidates:
+                candidate = response.candidates[0]
+                if hasattr(candidate, 'grounding_metadata') and candidate.grounding_metadata:
+                    # On récupère les chunks qui contiennent les sources
+                    if hasattr(candidate.grounding_metadata, 'grounding_chunks'):
+                        for chunk in candidate.grounding_metadata.grounding_chunks:
+                            # Pour File Search, les sources sont dans retrieved_context
+                            if hasattr(chunk, 'retrieved_context') and chunk.retrieved_context:
+                                citations.append({
+                                    "source": chunk.retrieved_context.uri,
+                                    "content": chunk.retrieved_context.title or "Document",
+                                })
+                            # Fallback pour Web Search si jamais utilisé
+                            elif hasattr(chunk, 'web') and chunk.web:
+                                citations.append({
+                                    "source": chunk.web.uri,
+                                    "content": chunk.web.title or "Web Source",
+                                })
+                    
             
             logger.info(f"✅ Réponse générée avec {len(citations)} citations")
-            
+            print(citations)
             return {
                 "answer": answer_text,
                 "citations": citations,
                 "model": settings.MODEL_ID,
+                "user_id": user_id,
                 "timestamp": datetime.utcnow().isoformat()
             }
             
         except Exception as e:
-            logger.error(f"❌ Erreur query RAG: {e}", exc_info=True)
-            raise Exception(f"Erreur lors de la requête RAG: {str(e)}")
+            logger.error(f"❌ Erreur query File Search: {e}", exc_info=True)
+            raise Exception(f"Erreur lors de la requête File Search: {str(e)}")
     
     async def is_document_indexed(self, file_id: str, user_id: str) -> bool:
         """
@@ -234,49 +322,66 @@ class VertexRAGService:
         # dans Supabase, donc on ne l'implémente pas ici
         pass
     
-    async def delete_document(self, rag_file_id: str) -> bool:
+    async def delete_document(self, document_id: str) -> bool:
         """
-        Supprime un document du corpus RAG
+        Supprime un document du File Search Store
         
         Args:
-            rag_file_id: ID du fichier dans Vertex AI RAG
+            document_id: ID du document (resource name complet)
+                        Format: fileSearchStores/{store_id}/documents/{doc_id}
             
         Returns:
             True si suppression réussie
         """
         try:
-            if not self.corpus_resource_name:
-                raise Exception("Corpus global non disponible")
+            if not self.file_search_store_name:
+                raise Exception("File Search Store non disponible")
             
-            logger.info(f"🗑️ Suppression document RAG: {rag_file_id}")
+            logger.info(f"🗑️ Suppression document: {document_id}")
             
-            # Supprimer le fichier du corpus
-            rag.delete_file(name=rag_file_id)
+            # Utiliser l'API documents pour supprimer
+            self.client.file_search_stores.documents.delete(name=document_id)
             
-            logger.info(f"✅ Document supprimé du corpus")
+            logger.info(f"✅ Document supprimé du File Search Store")
             
             return True
             
         except Exception as e:
-            logger.error(f"❌ Erreur suppression RAG: {e}")
+            logger.error(f"❌ Erreur suppression document: {e}")
+            logger.exception("Détails:")
             return False
     
-    async def get_corpus_stats(self) -> Dict[str, Any]:
-        """Récupère les statistiques du corpus global"""
+    async def get_store_stats(self) -> Dict[str, Any]:
+        """Récupère les statistiques du File Search Store"""
         try:
-            if not self.corpus_resource_name:
-                return {"error": "Corpus non disponible"}
+            if not self.file_search_store_name:
+                return {"error": "File Search Store non disponible", "available": False}
             
-            corpus = rag.get_corpus(name=self.corpus_resource_name)
+            # Récupérer les infos du file search store
+            store_info = self.client.file_search_stores.get(
+                name=self.file_search_store_name
+            )
+            
+            # Compter les documents dans le store
+            document_count = 0
+            try:
+                for _ in self.client.file_search_stores.documents.list(
+                    file_search_store_name=self.file_search_store_name
+                ):
+                    document_count += 1
+            except Exception as e:
+                logger.warning(f"⚠️ Impossible de compter les documents: {e}")
             
             return {
-                "corpus_name": corpus.display_name,
-                "resource_name": corpus.name,
-                "created_at": corpus.create_time.isoformat() if hasattr(corpus, 'create_time') else None,
+                "store_name": store_info.display_name if hasattr(store_info, 'display_name') else None,
+                "resource_name": store_info.name if hasattr(store_info, 'name') else None,
+                "document_count": document_count,
+                "created_at": store_info.create_time if hasattr(store_info, 'create_time') else None,
                 "available": True
             }
             
         except Exception as e:
-            logger.error(f"❌ Erreur stats corpus: {e}")
+            logger.error(f"❌ Erreur stats File Search Store: {e}")
+            logger.exception("Détails:")
             return {"error": str(e), "available": False}
         
