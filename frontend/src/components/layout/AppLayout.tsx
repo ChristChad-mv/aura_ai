@@ -4,12 +4,9 @@ import { AppSidebar } from "./AppSidebar";
 import { DashboardHeader } from "./DashboardHeader";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Outlet } from "react-router-dom";
 
-interface AppLayoutProps {
-  children: React.ReactNode;
-}
-
-export function AppLayout({ children }: AppLayoutProps) {
+export function AppLayout() {
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
       <SidebarProvider>
@@ -19,7 +16,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           <div className="flex-1 flex flex-col h-screen">
             <DashboardHeader className="shrink-0" />
             <main className="flex-1 relative overflow-auto">
-              {children}
+              <Outlet />
             </main>
           </div>
           

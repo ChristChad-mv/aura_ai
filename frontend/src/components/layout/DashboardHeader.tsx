@@ -1,4 +1,3 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { 
   DropdownMenu, 
@@ -11,6 +10,10 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Sparkles, User, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/AuthContext";
+import { useUserInfo } from "@/hooks/useUserInfo";
+import { format } from "date-fns";
+import { UserInfo } from '../../hooks/useUserInfo';
 
 interface DashboardHeaderProps {
   className?: string;
@@ -19,8 +22,11 @@ interface DashboardHeaderProps {
 export function DashboardHeader({ className }: DashboardHeaderProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { signOut } = useAuth();
+  const { userInfo, isLoading, getInitials } = useUserInfo();
 
-  const handleDisconnect = () => {
+  const handleDisconnect = async () => {
+    await signOut();
     toast({
       title: "Disconnected",
       description: "You have been logged out successfully.",
@@ -31,6 +37,10 @@ export function DashboardHeader({ className }: DashboardHeaderProps) {
   const handleProfile = () => {
     navigate("/profile");
   };
+
+  const memberSince = userInfo?.created_at 
+    ? format(new Date(userInfo.created_at), 'MMM yyyy')
+    : '';
 
   return (
     <header className={`h-16 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50 ${className || ''}`}>
@@ -51,20 +61,19 @@ export function DashboardHeader({ className }: DashboardHeaderProps) {
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                <Avatar className="h-10 w-10">
-                  <AvatarImage src="" alt="User" />
-                  <AvatarFallback className="bg-primary text-primary-foreground">
-                    JD
-                  </AvatarFallback>
-                </Avatar>
+              <Button variant="outline" size="sm" className="relative h-8 w-8 rounded-full">
+                <span className="font-medium">
+                  {!isLoading && getInitials()} 
+                </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56" align="end" forceMount>
-              <div className="flex flex-col space-y-1 p-2">
-                <p className="text-sm font-medium leading-none">John Doe</p>
+              <div className="flex flex-col space-y-2 p-2">
+                <p className="text-sm font-medium leading-none">
+                  {`${userInfo?.first_name} ${userInfo?.last_name}`}
+                </p>
                 <p className="text-xs leading-none text-muted-foreground">
-                  john.doe@example.com
+                  {userInfo?.email || 'Loading...'}
                 </p>
               </div>
               <DropdownMenuSeparator />
