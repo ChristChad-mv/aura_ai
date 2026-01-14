@@ -4,6 +4,7 @@ import { ChatHeader } from "./ChatHeader";
 import { ChatWelcome } from "./ChatWelcome";
 import { ChatInput } from "./ChatInput";
 import { VoiceOverlay } from "./VoiceOverlay";
+import { TypingIndicator } from "./TypingIndicator";
 import { MentionDropdown } from "./MentionDropdown";
 import { MentionOption, defaultMentionOptions, createFileOptions } from "./mentionHelpers";
 import { useChatSocket } from "@/hooks/useChatSocket";
@@ -47,6 +48,7 @@ export function ChatContainer() {
     sendData, 
     isConnected, 
     isAgentSpeaking,
+    isAgentTyping,
     enableAudioMode,
     disableAudioMode,
   } = useChatSocket(user.id);
@@ -493,6 +495,11 @@ export function ChatContainer() {
                   />
                 </motion.div>
               ))}
+              
+              {/* Show typing indicator when agent is thinking/processing */}
+              {isAgentTyping && !showVoiceOverlay && (
+                <TypingIndicator />
+              )}
             </AnimatePresence>
           )}
           <div ref={messagesEndRef} />
