@@ -15,13 +15,13 @@ from .tools.list_events import calendar_list_events
 from .tools.create_event import calendar_create_event
 from .tools.edit_event import calendar_edit_event
 from .tools.delete_event import calendar_delete_event
-from .tools.rag_query import rag_query
+"""from .tools.rag_query import rag_query
 from .tools.list_corpora import list_corpora
 from .tools.create_corpus import create_corpus
 from .tools.add_data import add_data
 from .tools.delete_corpus import delete_corpus
 from .tools.get_corpus_info import get_corpus_info
-from .tools.delete_document import delete_document
+from .tools.delete_document import delete_document"""
 
 # Création de tous les outils Gmail
 gmail_send_email_tool = FunctionTool(func=gmail_send_email)
@@ -41,14 +41,14 @@ calendar_create_event_tool = FunctionTool(func=calendar_create_event)
 calendar_edit_event_tool = FunctionTool(func=calendar_edit_event)
 calendar_delete_event_tool = FunctionTool(func=calendar_delete_event)
 
-# Création de tous les outils RAG
+"""# Création de tous les outils RAG
 rag_query_tool = FunctionTool(func=rag_query)
 rag_list_corpora_tool = FunctionTool(func=list_corpora)
 rag_create_corpus_tool = FunctionTool(func=create_corpus)
 rag_add_data_tool = FunctionTool(func=add_data)
 rag_delete_corpus_tool = FunctionTool(func=delete_corpus)
 rag_get_corpus_info_tool = FunctionTool(func=get_corpus_info)
-rag_delete_document_tool = FunctionTool(func=delete_document)
+rag_delete_document_tool = FunctionTool(func=delete_document)"""
 
 root_agent = LlmAgent(
     name="aura",
@@ -195,14 +195,5 @@ root_agent = LlmAgent(
         calendar_create_event_tool,
         calendar_edit_event_tool,
         calendar_delete_event_tool,
-        
-        # RAG Tools (7)
-        rag_query_tool,
-        rag_list_corpora_tool,
-        rag_create_corpus_tool,
-        rag_add_data_tool,
-        rag_delete_corpus_tool,
-        rag_get_corpus_info_tool,
-        rag_delete_document_tool
     ]
 )
