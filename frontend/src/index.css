@@ -1,0 +1,266 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Aura AI Companion Design System - Calm, Professional, Trustworthy */
+
+@layer base {
+  :root {
+    /* Core Brand Colors - Soft, trustworthy palette */
+    --background: 251 100% 99%;
+    --foreground: 215 25% 27%;
+
+    /* Card system with subtle elevation */
+    --card: 0 0% 100%;
+    --card-foreground: 215 25% 27%;
+
+    /* Interactive elements */
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 25% 27%;
+
+    /* Primary brand - Soft purple/blue gradient feel */
+    --primary: 250 95% 70%;
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 250 95% 65%;
+
+    /* Secondary - Warm, approachable */
+    --secondary: 210 25% 95%;
+    --secondary-foreground: 215 25% 35%;
+
+    /* Muted tones for less important content */
+    --muted: 210 25% 96%;
+    --muted-foreground: 215 15% 55%;
+
+    /* Accent - Soft warm tone */
+    --accent: 340 65% 85%;
+    --accent-foreground: 340 85% 25%;
+
+    /* Status colors */
+    --destructive: 0 75% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 76% 55%;
+    --success-foreground: 0 0% 100%;
+    --warning: 48 96% 55%;
+    --warning-foreground: 45 100% 15%;
+
+    /* Subtle borders and inputs */
+    --border: 220 15% 90%;
+    --input: 220 15% 95%;
+    --ring: 250 95% 70%;
+
+    /* AI States - Visual feedback for interaction states */
+    --ai-idle: 210 25% 85%;
+    --ai-listening: 250 95% 75%;
+    --ai-thinking: 270 85% 75%;
+    --ai-speaking: 142 76% 60%;
+
+    /* Gradients for depth and visual interest */
+    --gradient-primary: linear-gradient(135deg, hsl(250 95% 70%) 0%, hsl(270 85% 75%) 100%);
+    --gradient-secondary: linear-gradient(135deg, hsl(210 25% 96%) 0%, hsl(220 15% 92%) 100%);
+    --gradient-hero: linear-gradient(135deg, hsl(250 95% 70%) 0%, hsl(340 65% 85%) 50%, hsl(270 85% 75%) 100%);
+    
+    /* Shadows for depth */
+    --shadow-sm: 0 1px 3px hsl(215 25% 27% / 0.08);
+    --shadow-md: 0 4px 12px hsl(215 25% 27% / 0.1);
+    --shadow-lg: 0 8px 24px hsl(215 25% 27% / 0.12);
+    --shadow-glow: 0 0 24px hsl(250 95% 70% / 0.25);
+
+    --radius: 12px;
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    /* Dark mode - Sophisticated, calming night theme */
+    --background: 215 30% 8%;
+    --foreground: 210 25% 95%;
+
+    --card: 215 25% 10%;
+    --card-foreground: 210 25% 95%;
+
+    --popover: 215 25% 10%;
+    --popover-foreground: 210 25% 95%;
+
+    --primary: 250 95% 75%;
+    --primary-foreground: 215 30% 8%;
+    --primary-hover: 250 95% 70%;
+
+    --secondary: 215 25% 15%;
+    --secondary-foreground: 210 25% 85%;
+
+    --muted: 215 25% 12%;
+    --muted-foreground: 215 15% 65%;
+
+    --accent: 340 65% 70%;
+    --accent-foreground: 340 85% 15%;
+
+    --destructive: 0 75% 65%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 76% 60%;
+    --success-foreground: 0 0% 100%;
+    --warning: 48 96% 60%;
+    --warning-foreground: 45 100% 10%;
+
+    --border: 215 25% 18%;
+    --input: 215 25% 15%;
+    --ring: 250 95% 75%;
+
+    /* AI States - Dark mode versions */
+    --ai-idle: 215 25% 25%;
+    --ai-listening: 250 95% 80%;
+    --ai-thinking: 270 85% 80%;
+    --ai-speaking: 142 76% 65%;
+
+    /* Dark gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(250 95% 75%) 0%, hsl(270 85% 80%) 100%);
+    --gradient-secondary: linear-gradient(135deg, hsl(215 25% 12%) 0%, hsl(220 15% 15%) 100%);
+    --gradient-hero: linear-gradient(135deg, hsl(250 95% 75%) 0%, hsl(340 65% 70%) 50%, hsl(270 85% 80%) 100%);
+    
+    /* Dark shadows */
+    --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.15);
+    --shadow-md: 0 4px 12px hsl(0 0% 0% / 0.2);
+    --shadow-lg: 0 8px 24px hsl(0 0% 0% / 0.25);
+    --shadow-glow: 0 0 24px hsl(250 95% 75% / 0.3);
+
+    --sidebar-background: 215 25% 10%;
+    --sidebar-foreground: 210 25% 85%;
+    --sidebar-primary: 250 95% 75%;
+    --sidebar-primary-foreground: 215 30% 8%;
+    --sidebar-accent: 215 25% 15%;
+    --sidebar-accent-foreground: 210 25% 85%;
+    --sidebar-border: 215 25% 18%;
+    --sidebar-ring: 250 95% 75%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-inter;
+  }
+}
+
+@layer components {
+  /* AI Microphone States */
+  .mic-idle {
+    @apply bg-gradient-to-br from-muted to-secondary border-2 border-border shadow-md;
+  }
+  
+  .mic-listening {
+    @apply bg-gradient-to-br from-blue-400 to-purple-500 border-2 border-blue-300 shadow-lg;
+    animation: pulse-glow 1.5s infinite;
+  }
+  
+  .mic-thinking {
+    @apply bg-gradient-to-br from-purple-400 to-indigo-500 border-2 border-purple-300 shadow-lg;
+    animation: thinking-spin 2s linear infinite;
+  }
+
+  /* Chat Bubbles */
+  .chat-bubble-user {
+    @apply bg-primary text-primary-foreground rounded-2xl rounded-br-sm px-4 py-3 shadow-sm max-w-[80%] ml-auto;
+  }
+  
+  .chat-bubble-ai {
+    @apply bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm max-w-[80%] mr-auto;
+  }
+
+  /* Navigation Items */
+  .nav-item {
+    @apply flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 hover:bg-accent hover:shadow-sm;
+  }
+  
+  .nav-item-active {
+    @apply bg-primary text-primary-foreground shadow-md;
+  }
+
+  /* Integration Cards */
+  .integration-card {
+    @apply bg-card border border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 hover:scale-[1.02];
+  }
+
+  /* Custom Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  .custom-scrollbar::-webkit-scrollbar-track {
+    @apply bg-muted rounded-full;
+  }
+  
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full hover:bg-muted-foreground/30;
+  }
+}
+
+@layer utilities {
+  /* Animation keyframes */
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 20px hsl(var(--ai-listening) / 0.3);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow: 0 0 30px hsl(var(--ai-listening) / 0.5);
+      transform: scale(1.05);
+    }
+  }
+  
+  @keyframes thinking-spin {
+    0% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Gradient utilities */
+  .gradient-primary {
+    background: var(--gradient-primary);
+  }
+  
+  .gradient-secondary {
+    background: var(--gradient-secondary);
+  }
+  
+  .gradient-hero {
+    background: var(--gradient-hero);
+  }
+
+  /* Shadow utilities */
+  .shadow-custom-sm {
+    box-shadow: var(--shadow-sm);
+  }
+  
+  .shadow-custom-md {
+    box-shadow: var(--shadow-md);
+  }
+  
+  .shadow-custom-lg {
+    box-shadow: var(--shadow-lg);
+  }
+  
+  .shadow-glow {
+    box-shadow: var(--shadow-glow);
+  }
+}
