@@ -114,11 +114,15 @@ class ADKService:
         Returns:
             tuple: (live_events, live_request_queue) for bidirectional communication
         """
-        # Create a new session for the user
+        # Create a new session for the user WITH initial state
         session = await self.session_service.create_session(
             app_name=self.app_name,
             user_id=user_id,
             session_id=user_id,
+            state={
+                'user_id': user_id,  # L'agent callback va lire ceci pour charger les services
+                'connected_services': []
+            }
         )
 
         # Initialize the runner with the root agent
