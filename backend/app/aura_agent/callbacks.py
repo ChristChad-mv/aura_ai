@@ -24,8 +24,6 @@ async def before_agent_callback(callback_context: CallbackContext) -> Optional[t
     agent_name = callback_context.agent_name
     invocation_id = callback_context.invocation_id
     
-    print(f"\n[Before Agent Callback] Starting for agent: {agent_name} (Inv: {invocation_id})")
-    
     # Extract user_id from session state (set by ADK service)
     user_id = callback_context.state.get("user_id")
     
@@ -59,6 +57,13 @@ async def before_agent_callback(callback_context: CallbackContext) -> Optional[t
         
         # Store user context and extract connected services from integrations
         callback_context.state["user_context"] = user_context
+        
+        # Extract and store user_info for easy access by the agent
+        callback_context.state["user_info"] = user_context.get('user_info', {})
+        
+        # Extract and store knowledge_base for personalization
+        callback_context.state["knowledge_base"] = user_context.get('knowledge_base', {})
+        
         # Extract list of active service_ids for the connected_services check in agent
         connected_services = [
             integration.get('service_id') 
@@ -68,17 +73,14 @@ async def before_agent_callback(callback_context: CallbackContext) -> Optional[t
         callback_context.state["connected_services"] = connected_services
         
     except Exception as e:
-        print(f"[Before Agent Callback] Error loading user context: {e}")
         # Fallback to empty credentials
         user_credentials = {}
         callback_context.state["connected_services"] = []
+        callback_context.state["user_info"] = {}
+        callback_context.state["knowledge_base"] = {}
     
     # Store credentials in session state
     # This makes them available to all tools via tool_context.state
     callback_context.state["user_credentials"] = user_credentials
-    
-    print(f"[Before Agent Callback] ✅ Loaded credentials for services: {list(user_credentials.keys())}")
-    print(f"[Before Agent Callback] Session state updated. Agent can now proceed.")
-    
     # Return None to allow the agent to proceed normally
     return None
