@@ -141,9 +141,6 @@ export default function Marketplace() {
         params.append("prompt", "consent");
       }
       
-  
-      console.log(serviceId, authUrl, params.toString());
-  
       window.location.href = `${authUrl}?${params.toString()}`;
   
     } catch (err) {
