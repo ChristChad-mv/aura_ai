@@ -12,9 +12,15 @@ interface MarkdownMessageProps {
  * - Adds line breaks before list items if missing
  * - Normalizes spacing
  * - Converts plain URLs to markdown links for better detection
+ * - Fixes numbered lists without line breaks
  */
 function preprocessMarkdown(content: string): string {
   let processed = content;
+  
+  // Fix numbered lists that are missing line breaks
+  // Match patterns like "...text1. Item" or "...text2. Item" 
+  // and add a line break before the number
+  processed = processed.replace(/([^\n])(\d+\.\s+)/g, '$1\n$2');
   
   // Add line break before list items that don't have one
   // Match: any character followed by * (list marker) without a newline between
