@@ -126,7 +126,7 @@ export default function KnowledgeBase() {
           <Brain className="h-8 w-8 text-purple-600 dark:text-purple-400" />
         </div>
         <div>
-          <h1 className="text-3xl font-bold">Knowledge Base</h1>
+          <h1 className="text-3xl font-bold">Knowledge Basee</h1>
           <p className="text-muted-foreground">
             Help Aura get to know you better for more personalized interactions
           </p>
