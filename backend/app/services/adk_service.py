@@ -1,18 +1,19 @@
 import asyncio
 import base64
 import json
-import warnings
 import os
+import warnings
 from pathlib import Path
+from typing import AsyncIterable
 
 from dotenv import load_dotenv
+from fastapi import WebSocket
 from google.adk.agents import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig
-from google.adk.runners import InMemoryRunner
-from google.adk.sessions import VertexAiSessionService
-from google.genai.types import Blob, Content, Part, SessionResumptionConfig, SpeechConfig, VoiceConfig, PrebuiltVoiceConfig
-from fastapi import WebSocket
-from google import genai
+from google.adk.events.event import Event
+from google.adk.runners import Runner
+from google.adk.sessions.in_memory_session_service import InMemorySessionService
+from google.genai import types
 
 # Import the agent from the correct location
 from app.aura_ai_agent.app.aura.agent import root_agent
@@ -23,197 +24,226 @@ load_dotenv(dotenv_path=Path(__file__).parent.parent / '.env')
 
 # Configure Google AI with API key
 api_key = os.environ.get("GOOGLE_API_KEY")
-if api_key:
-    genai.configure(api_key=api_key)
-    print("Google Generative AI configured with API key")
-else:
-    print("Warning: GOOGLE_API_KEY not found in environment variables")
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 
 
 class ADKService:
     """
-    Service to manage ADK agent sessions and communication.
+    Service to manage ADK (Agent Development Kit) agent sessions and communication.
+    
+    This service handles:
+    - Creating and managing agent sessions using InMemorySessionService
+    - Bidirectional WebSocket communication between clients and AI agents
+    - Text and audio message processing
+    - Session history retrieval
     """
+    
     def __init__(self):
-        # Initialize the runner with the root agent
-        # The before_tool_callback is already set in the agent definition
-        self.runner = InMemoryRunner(
-            app_name=settings.APP_NAME, 
-            agent=root_agent
-        )
-        
-        # Initialize VertexAiSessionService with project and location from settings
-        # if settings are configured to use Vertex AI
-        if settings.USE_VERTEX_AI and settings.GCP_PROJECT_ID and settings.GCP_LOCATION:
-            try:
-                self.vertex_session_service = VertexAiSessionService(
-                    project=settings.GCP_PROJECT_ID, 
-                    location=settings.GCP_LOCATION
-                )
-                self.use_vertex = True
-                print(f"VertexAiSessionService initialized with project: {settings.GCP_PROJECT_ID}")
-            except Exception as e:
-                print(f"Error initializing VertexAiSessionService: {e}")
-                self.use_vertex = False
-        else:
-            self.use_vertex = False
-            print("Using InMemorySessionService for development")
+        """Initialize the ADK service with session management."""
+        self.app_name = "Aura AI Assistant"
+        self.session_service = InMemorySessionService()
 
     async def start_agent_session(self, user_id: str, is_audio: bool = False):
-        """Starts an agent session and returns the event stream and request queue."""
-        if self.use_vertex:
-            # Using VertexAiSessionService
-            session = await self.vertex_session_service.get_session(
-                app_name=settings.REASONING_ENGINE_APP_NAME,
-                user_id=user_id,
-                session_id=user_id
-            )
-            
-            if not session:
-                session = await self.vertex_session_service.create_session(
-                    app_name=settings.REASONING_ENGINE_APP_NAME, 
-                    user_id=user_id, 
-                    session_id=user_id
-                )
-        else:
-            # Using InMemoryRunner
-            session = await self.runner.session_service.get_session(
-                app_name=settings.APP_NAME,
-                user_id=user_id,
-                session_id=user_id
-            )
-            
-            if not session:
-                session = await self.runner.session_service.create_session(
-                    app_name=settings.APP_NAME, 
-                    user_id=user_id, 
-                    session_id=user_id
-                )
+        """
+        Start an agent session and return the event stream and request queue.
         
-        # Set response modality
+        Args:
+            user_id (str): Unique identifier for the user/session
+            is_audio (bool): Whether to enable audio mode
+            
+        Returns:
+            tuple: (live_events, live_request_queue) for bidirectional communication
+        """
+        # Create a new session for the user
+        session = await self.session_service.create_session(
+            app_name=self.app_name,
+            user_id=user_id,
+            session_id=user_id,
+        )
+
+        # Initialize the runner with the root agent
+        runner = Runner(
+            app_name=self.app_name,
+            agent=root_agent,
+            session_service=self.session_service,
+        )
+
+        # Configure response modality based on audio preference
         modality = "AUDIO" if is_audio else "TEXT"
-        
-        # Create speech config with voice settings
-        speech_config = SpeechConfig(
-            voice_config=VoiceConfig(
-                # Available voices: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, and Zephyr
-                prebuilt_voice_config=PrebuiltVoiceConfig(voice_name="Puck")
+
+        # Set up speech configuration with voice settings
+        speech_config = types.SpeechConfig(
+            voice_config=types.VoiceConfig(
+                # Available voices: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, Zephyr
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Puck")
             )
         )
-        
-        # Create run config with all necessary settings
-        config = {
-            "response_modalities": [modality],
-            "speech_config": speech_config,
-            "session_resumption": SessionResumptionConfig(),
-        }
-        
-        # Add output_audio_transcription when audio is enabled to get both audio and text
+
+        # Build run configuration
+        config = {"response_modalities": [modality], "speech_config": speech_config}
+
+        # Enable audio transcription when audio mode is active
         if is_audio:
             config["output_audio_transcription"] = {}
-            
+
         run_config = RunConfig(**config)
-        
+
+        # Create request queue for live communication
         live_request_queue = LiveRequestQueue()
-        live_events = self.runner.run_live(
+
+        # Start the live agent session
+        live_events = runner.run_live(
             session=session,
             live_request_queue=live_request_queue,
             run_config=run_config,
         )
+        
         return live_events, live_request_queue
 
+    async def agent_to_client_messaging(
+        self, websocket: WebSocket, live_events: AsyncIterable[Event | None]
+    ):
+        """
+        Handle agent-to-client communication.
+        
+        Processes events from the agent and sends them to the client via WebSocket.
+        Supports both text and audio streaming.
+        
+        Args:
+            websocket (WebSocket): The WebSocket connection to the client
+            live_events (AsyncIterable[Event]): Stream of events from the agent
+        """
+        async for event in live_events:
+            if event is None:
+                continue
+
+            # Handle turn completion or interruption signals
+            if event.turn_complete or event.interrupted:
+                message = {
+                    "turn_complete": event.turn_complete,
+                    "interrupted": event.interrupted,
+                }
+                await websocket.send_text(json.dumps(message))
+                continue
+
+            # Extract the content part from the event
+            part = event.content and event.content.parts and event.content.parts[0]
+            if not part or not isinstance(part, types.Part):
+                continue
+
+            # Send streaming text content to client
+            if part.text and event.partial:
+                message = {
+                    "mime_type": "text/plain",
+                    "data": part.text,
+                    "role": "model",
+                }
+                await websocket.send_text(json.dumps(message))
+
+            # Send audio content as Base64 encoded data
+            is_audio = (
+                part.inline_data
+                and part.inline_data.mime_type
+                and part.inline_data.mime_type.startswith("audio/pcm")
+            )
+            if is_audio:
+                audio_data = part.inline_data and part.inline_data.data
+                if audio_data:
+                    message = {
+                        "mime_type": "audio/pcm",
+                        "data": base64.b64encode(audio_data).decode("ascii"),
+                        "role": "model",
+                    }
+                    await websocket.send_text(json.dumps(message))
+
+    async def client_to_agent_messaging(
+        self, websocket: WebSocket, live_request_queue: LiveRequestQueue
+    ):
+        """
+        Handle client-to-agent communication.
+        
+        Receives messages from the client and forwards them to the agent.
+        Supports both text and audio input.
+        
+        Args:
+            websocket (WebSocket): The WebSocket connection to the client
+            live_request_queue (LiveRequestQueue): Queue for sending requests to the agent
+        """
+        while True:
+            try:
+                # Receive and parse client message
+                message_json = await websocket.receive_text()
+                message = json.loads(message_json)
+                mime_type = message["mime_type"]
+                data = message["data"]
+                role = message.get("role", "user")
+
+                # Process text messages
+                if mime_type == "text/plain":
+                    content = types.Content(
+                        role=role, 
+                        parts=[types.Part.from_text(text=data)]
+                    )
+                    live_request_queue.send_content(content=content)
+                    
+                # Process audio messages
+                elif mime_type == "audio/pcm":
+                    decoded_data = base64.b64decode(data)
+                    # Send audio data for real-time processing
+                    live_request_queue.send_realtime(
+                        types.Blob(data=decoded_data, mime_type=mime_type)
+                    )
+                    
+                else:
+                    raise ValueError(f"Unsupported MIME type: {mime_type}")
+                    
+            except Exception as e:
+                # Break the loop on client disconnect or errors
+                break
+
     async def get_session_history(self, session_id: str):
-        """Retrieves the message history for a given session."""
+        """
+        Retrieve message history for a given session.
+        
+        Args:
+            session_id (str): The ID of the session to retrieve history for
+            
+        Returns:
+            list: List of message dictionaries with sender and text keys
+        """
         try:
-            session = await self.runner.session_service.get_session(
-                app_name=settings.APP_NAME,
+            session = await self.session_service.get_session(
+                app_name=self.app_name,
                 user_id=session_id,
                 session_id=session_id
             )
+            
             if not session:
                 return []
 
             history = []
+            
+            # Extract messages from session turns
             for turn in session.turns:
+                # Add user messages
                 if turn.user_request:
                     user_part = turn.user_request.content.parts[0]
                     if user_part.text:
                         history.append({"sender": "user", "text": user_part.text})
                 
+                # Add agent responses
                 if turn.llm_response:
                     agent_part = turn.llm_response.content.parts[0]
                     if agent_part.text:
                         history.append({"sender": "agent", "text": agent_part.text})
+                        
             return history
+            
         except Exception as e:
-            print(f"Could not retrieve session history for {session_id}: {e}")
+            # Return empty history on error to prevent crashes
             return []
 
-    async def agent_to_client_messaging(self, websocket: WebSocket, live_events):
-        """
-        Handles messages from agent to client (responses).
-        Processes the events stream from the agent and sends them to the client.
-        """
-        async for event in live_events:
-            # Handle text responses
-            if event.content and event.content.parts:
-                part = event.content.parts[0]
-                if part.text:
-                    await websocket.send_text(
-                        json.dumps({
-                            "mime_type": "text/plain",
-                            "data": part.text,
-                            "turn_complete": event.is_final_response(),
-                        })
-                    )
-            
-            # Handle audio responses
-            if event.speech and event.speech.pcm_audio:
-                pcm_audio_b64 = base64.b64encode(event.speech.pcm_audio).decode("utf-8")
-                await websocket.send_text(
-                    json.dumps({
-                        "mime_type": "audio/pcm",
-                        "data": pcm_audio_b64,
-                        "turn_complete": False,
-                    })
-                )
 
-    async def client_to_agent_messaging(self, websocket: WebSocket, live_request_queue):
-        """
-        Handles messages from client to agent (requests).
-        Receives messages from the client and forwards them to the agent's request queue.
-        """
-        try:
-            while True:
-                # Receive message from the WebSocket
-                raw_message = await websocket.receive_text()
-                message = json.loads(raw_message)
-                
-                # Handle the message based on its MIME type
-                if message["mime_type"] == "text/plain":
-                    # Text message
-                    text_content = message["data"]
-                    content = Content(
-                        parts=[Part(text=text_content)],
-                        role="user",
-                    )
-                    await live_request_queue.send_request(content)
-                elif message["mime_type"] == "audio/pcm":
-                    # Audio message
-                    audio_bytes = base64.b64decode(message["data"])
-                    
-                    content = Content(
-                        parts=[Part(blob=Blob(mime_type="audio/pcm", data=audio_bytes))],
-                        role="user",
-                    )
-                    await live_request_queue.send_request(content)
-                else:
-                    print(f"Unsupported MIME type: {message['mime_type']}")
-        except Exception as e:
-            print(f"Error in client_to_agent_messaging: {e}")
-
-
-# Create a singleton instance of the ADKService
+# Create a singleton instance for use across the application
 adk_service = ADKService()
