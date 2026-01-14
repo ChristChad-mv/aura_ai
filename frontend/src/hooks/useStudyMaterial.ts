@@ -155,7 +155,6 @@ export const useStudyMaterial = () => {
 
       const data: QuestionResponse = await response.json();
       setCurrentAnswer(data);
-      console.log(data);
       
       return data;
     } catch (error) {
@@ -201,8 +200,6 @@ export const useStudyMaterial = () => {
 
       const data: NotesResponse = await response.json();
       setCurrentNotes(data);
-      
-      console.log("Notes generated : ", data);
       
       return data;
     } catch (error) {
@@ -265,10 +262,6 @@ export const useStudyMaterial = () => {
         
         const flashcards: Flashcard[] = JSON.parse(cleanedJson);
         setCurrentFlashcards(flashcards);
-        
-        console.log(`${flashcards.length} has beed generated.`)
-        
-        console.log('Parsed flashcards:', flashcards);
         return flashcards;
       } catch (parseError) {
         // Si le parsing échoue, retourner la réponse brute pour debug
@@ -336,10 +329,6 @@ export const useStudyMaterial = () => {
         
         const quiz: QuizQuestion[] = JSON.parse(cleanedJson);
         setCurrentQuiz(quiz);
-        
-        console.log("Quiz generated !")
-        
-        console.log('Parsed quiz:', quiz);
         return quiz;
       } catch (parseError) {
         // Si le parsing échoue, retourner la réponse brute pour debug
@@ -386,8 +375,6 @@ export const useStudyMaterial = () => {
       }
 
       const data = await response.json();
-      
-      console.log("Document ready for study");
       
       // Rafraîchir le statut
       await getStudyStatus(fileId);
