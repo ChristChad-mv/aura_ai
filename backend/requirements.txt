@@ -1,64 +1,87 @@
-# Core dependencies
-fastapi>=0.115.12
-uvicorn>=0.34.2
-python-dotenv>=1.1.0
-pydantic>=2.11.4
-pydantic-settings>=2.9.1
-websockets>=15.0.1
-python-multipart>=0.0.20
+# ============================================================================
+# AURA AI BACKEND - Production Dependencies
+# ============================================================================
 
-# Google ADK and API dependencies
+# ============================================================================
+# Core Web Framework
+# ============================================================================
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+python-dotenv==1.1.0
+pydantic==2.11.4
+pydantic-settings==2.9.1
+websockets==15.0.1
+python-multipart==0.0.20
+
+# ============================================================================
+# Google AI & ADK
+# ============================================================================
 google-adk==1.10.0
-google-genai>=1.14.0
-google-api-python-client>=2.169.0
-google-auth>=2.40.1
-google-auth-httplib2>=0.2.0
-google-auth-oauthlib>=1.2.2
+google-genai==1.14.0
+google-api-python-client==2.169.0
+google-auth==2.40.1
+google-auth-httplib2==0.2.0
+google-auth-oauthlib==1.2.2
 
-gitpython==3.1.40
-
-# Google Cloud services
-google-cloud-aiplatform>=1.92.0
-google-cloud-storage>=2.19.0
-google-cloud-logging>=3.8.0
-google-cloud-speech>=2.32.0
-google-cloud-trace>=1.16.1
-google-cloud-secret-manager>=2.23.3
-google-cloud-resource-manager>=1.14.2
+# ============================================================================
+# Google Cloud Platform Services
+# ============================================================================
 google-cloud-aiplatform[agent_engines,adk]==1.112.0
+google-cloud-storage==2.19.0
+google-cloud-logging==3.8.0
+google-cloud-speech==2.32.0
+google-cloud-trace==1.16.1
+google-cloud-secret-manager==2.23.3
+google-cloud-resource-manager==1.14.2
 
-# OpenTelemetry for tracing and monitoring
-opentelemetry-api>=1.33.0
-opentelemetry-sdk>=1.33.0
-opentelemetry-exporter-gcp-trace>=1.9.0
-opentelemetry-resourcedetector-gcp>=1.9.0a0
-opentelemetry-semantic-conventions>=0.54b0
+# ============================================================================
+# OpenTelemetry (Observability)
+# ============================================================================
+opentelemetry-api==1.33.0
+opentelemetry-sdk==1.33.0
+opentelemetry-exporter-gcp-trace==1.9.0
+opentelemetry-resourcedetector-gcp==1.9.0a0
+opentelemetry-semantic-conventions==0.54b0
 
-# HTTP and API libraries
-httpx>=0.28.1
-httpx-sse>=0.4.0
-requests>=2.32.3
-sse-starlette>=2.3.4
+# ============================================================================
+# HTTP & Networking
+# ============================================================================
+httpx==0.28.1
+httpx-sse==0.4.0
+requests==2.32.3
+sse-starlette==2.3.4
 
-# Authentication and security
-Authlib>=1.5.2
-requests-oauthlib>=2.0.0
-
-# Additional utilities
-numpy>=2.2.5
-PyYAML>=6.0.2
-SQLAlchemy>=2.0.40
-tzlocal>=5.3.1
-
-supabase==2.18.1
-email-validator==2.3.0
-
+# ============================================================================
+# Authentication & Security
+# ============================================================================
+Authlib==1.5.2
+requests-oauthlib==2.0.0
 pyjwt==2.10.1
 
-redis==6.4.0
-SQLAlchemy[asyncio]>=2.0.40
-asyncpg>=0.30.0
+# ============================================================================
+# Database & ORM
+# ============================================================================
+SQLAlchemy[asyncio]==2.0.40
+asyncpg==0.30.0
 psycopg2-binary==2.9.10
+supabase==2.18.1
 
+# ============================================================================
+# Caching & Sessions
+# ============================================================================
+redis==6.4.0
+
+# ============================================================================
+# Utilities & Tools
+# ============================================================================
+numpy==2.2.5
+PyYAML==6.0.2
+tzlocal==5.3.1
+email-validator==2.3.0
+gitpython==3.1.40
+
+# ============================================================================
+# Document Processing
+# ============================================================================
 Pillow==11.3.0
 PyMuPDF==1.26.1
