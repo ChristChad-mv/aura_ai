@@ -1,7 +1,7 @@
 import React from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthProvider } from '@/context/AuthContext';
 import { PrivateRoute } from '@/components/auth/PrivateRoute';
@@ -17,6 +17,8 @@ import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import NotFound from "./pages/NotFound";
 import OAuthCallback from "./pages/auth/OAuthCallback";
+import AuthSuccess from "./pages/AuthSuccess";
+import AuthError from "./pages/AuthError";
 
 const queryClient = new QueryClient();
 
@@ -32,6 +34,14 @@ const AppContent = () => {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/auth/callback" element={<OAuthCallback />} />
 
+      {/* OAuth redirection pages */}
+      <Route path="/auth/success" element={
+        <PrivateRoute>
+          <AuthSuccess />
+        </PrivateRoute>
+      } />
+      <Route path="/auth/error" element={<AuthError />} />
+
       {/* Protected routes */}
       <Route path="/" element={
         <PrivateRoute>
@@ -46,7 +56,7 @@ const AppContent = () => {
       </Route>
 
       {/* Catch-all route for 404 */}
-      <Route path="*" element={<NotFound />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
