@@ -3,14 +3,11 @@ import { User } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 
-// AuthContext provides authentication state and actions for the app
-
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAuthenticated: boolean;
   signOut: () => Promise<void>;
-  refreshSession: () => Promise<boolean>;
   refetchUser: () => Promise<void>;
 }
 
@@ -26,35 +23,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Function to refresh the access token
-  const refreshSession = useCallback(async (): Promise<boolean> => {
-    try {
-      const response = await fetch('/api/v1/auth/refresh', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      
-      if (!response.ok) {
-        setIsAuthenticated(false);
-        setUser(null);
-        // Clear local storage on failed refresh
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        return false;
-      }
-      
-      // Store authentication state in localStorage upon successful refresh
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ isAuthenticated: true }));
-      return true;
-    } catch (error) {
-      console.error('Failed to refresh token:', error);
-      setIsAuthenticated(false);
-      setUser(null);
-      // Clear local storage on error
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      return false;
-    }
-  }, []);
-
   // Refetch user info from API (memoized with useCallback)
   const refetchUser = useCallback(async () => {
     try {
@@ -68,12 +36,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       if (!response.ok) {
         if (response.status === 401) {
-          // Try to refresh the token
-          const refreshed = await refreshSession();
-          if (refreshed) {
-            // Try again after refreshing
-            return refetchUser();
-          }
           setUser(null);
           setIsAuthenticated(false);
           // Clear local storage on unauthorized
@@ -86,6 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userData = await response.json();
       setUser(userData);
       setIsAuthenticated(true);
+      
       // Store authentication state in localStorage
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ isAuthenticated: true }));
     } catch (err) {
@@ -95,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Clear local storage on error
       localStorage.removeItem(AUTH_STORAGE_KEY);
     }
-  }, [refreshSession]);
+  }, []);
 
   // Check authentication status when the component mounts
   useEffect(() => {
@@ -124,17 +87,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     checkAuthStatus();
   }, [refetchUser]);
-
-  // Set up a token refresh interval - refresh every 45 minutes to stay ahead of the 1 hour expiration
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    
-    const refreshInterval = setInterval(() => {
-      refreshSession();
-    }, 45 * 60 * 1000); // 45 minutes
-    
-    return () => clearInterval(refreshInterval);
-  }, [isAuthenticated, refreshSession]);
 
   // Sign out the user
   const signOut = async () => {
@@ -171,7 +123,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     isAuthenticated,
     signOut,
-    refreshSession,
     refetchUser
   };
 
