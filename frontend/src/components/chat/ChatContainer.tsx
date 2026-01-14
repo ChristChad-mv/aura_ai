@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChatMessage } from "./ChatMessage";
 import { MicrophoneButton } from "./MicrophoneButton";
+import { VoiceOverlay } from "./VoiceOverlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send, VolumeX, Volume2, RefreshCw } from "lucide-react";
@@ -17,8 +18,11 @@ export function ChatContainer() {
   const sessionId = useSession();
 
   // Pass the session ID to the chat socket hook
-  const { messages, sendTextMessage, sendData, isConnected, isAudioEnabled, toggleAudio } = useChatSocket(sessionId);
+  const { messages, sendTextMessage, sendData, isConnected, isAudioEnabled, toggleAudio, isAgentSpeaking } = useChatSocket(sessionId);
   const { isRecording, startRecording, stopRecording } = useAudioStream(sendData);
+  
+  // État pour contrôler l'affichage de l'overlay vocal
+  const [showVoiceOverlay, setShowVoiceOverlay] = useState(false);
 
   const [inputText, setInputText] = useState("");
   const [micPermissionGranted, setMicPermissionGranted] = useState<boolean | null>(null);
@@ -63,6 +67,13 @@ export function ChatContainer() {
     checkMicrophonePermission();
   }, []);
 
+  // Mettre à jour l'état de l'overlay vocal en fonction de l'état d'enregistrement
+  useEffect(() => {
+    if (isRecording) {
+      setShowVoiceOverlay(true);
+    }
+  }, [isRecording]);
+
   const handleSendMessage = () => {
     if (!inputText.trim()) return;
     
@@ -78,6 +89,7 @@ export function ChatContainer() {
   const handleMicToggle = async () => {
     if (isRecording) {
       stopRecording();
+      setShowVoiceOverlay(false);
       // Focus on text input after stopping recording
       setTimeout(() => inputRef.current?.focus(), 100);
     } else {
@@ -89,6 +101,7 @@ export function ChatContainer() {
         }
         
         await startRecording();
+        setShowVoiceOverlay(true);
         toast({
           title: "Microphone active",
           description: "Speak now. Tap again to stop recording.",
@@ -126,8 +139,28 @@ export function ChatContainer() {
     window.location.reload();
   };
 
+  // Gérer la fermeture de l'overlay vocal
+  const handleCloseVoiceOverlay = () => {
+    if (isRecording) {
+      stopRecording();
+    }
+    setShowVoiceOverlay(false);
+    setTimeout(() => inputRef.current?.focus(), 100);
+  };
+
   return (
     <div className="flex flex-col h-full">
+      {/* Voice Overlay */}
+      <AnimatePresence>
+        {showVoiceOverlay && (
+          <VoiceOverlay 
+            isActive={showVoiceOverlay} 
+            isAgentSpeaking={isAgentSpeaking} 
+            onClose={handleCloseVoiceOverlay} 
+          />
+        )}
+      </AnimatePresence>
+      
       {/* Header with controls */}
       <div className="flex justify-between items-center p-4 border-b bg-background/80 backdrop-blur sticky top-0 z-10 shrink-0">
         <h2 className="text-lg font-medium">Chat with Aura</h2>
