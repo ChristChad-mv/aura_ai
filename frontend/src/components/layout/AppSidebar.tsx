@@ -81,8 +81,8 @@ export function AppSidebar() {
     >
       <SidebarHeader className="p-4 lg:p-6">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center shadow-glow">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center">
+            <img src="/logo.png" alt="Aura Logo" className="w-full h-full object-contain" />
           </div>
           {!isCollapsed && (
             <h1 className="font-semibold text-lg bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
