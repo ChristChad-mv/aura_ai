@@ -252,6 +252,36 @@ class ADKService:
                     live_request_queue.send_realtime(
                         types.Blob(data=decoded_data, mime_type=mime_type)
                     )
+                
+                # Process file uploads (images, documents)
+                elif mime_type.startswith("image/") or mime_type.startswith("application/"):
+                    try:
+                        # Decode base64 file data
+                        file_data = base64.b64decode(data)
+                        
+                        # Create content with file as inline data
+                        file_part = types.Part(
+                            inline_data=types.Blob(
+                                mime_type=mime_type,
+                                data=file_data
+                            )
+                        )
+                        
+                        # If there's accompanying text, include both
+                        text_data = message.get("text", "")
+                        parts = []
+                        if text_data:
+                            parts.append(types.Part.from_text(text=text_data))
+                        parts.append(file_part)
+                        
+                        content = types.Content(role=role, parts=parts)
+                        live_request_queue.send_content(content=content)
+                        
+                        print(f"File processed: {mime_type}, size: {len(file_data)} bytes")
+                        
+                    except Exception as e:
+                        print(f"Error processing file: {e}")
+
                 else:
                     print(f"Unknown MIME type: {mime_type}")
                      
