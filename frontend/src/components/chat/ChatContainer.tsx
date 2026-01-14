@@ -427,6 +427,23 @@ export function ChatContainer() {
     setTimeout(() => inputRef.current?.focus(), 100);
   };
 
+  /**
+   * Handle suggestion click from welcome screen
+   * Loads the suggested text into the input field and focuses it
+   * 
+   * @param text - Suggested text to load into input
+   */
+  const handleSuggestionClick = (text: string) => {
+    setInputText(text);
+    setTimeout(() => {
+      inputRef.current?.focus();
+      if (inputRef.current) {
+        const length = text.length;
+        inputRef.current.setSelectionRange(length, length);
+      }
+    }, 100);
+  };
+
   return (
     <div className="flex flex-col h-full">
       {/* Voice Overlay */}
@@ -460,7 +477,7 @@ export function ChatContainer() {
       <div className="flex-1 overflow-y-auto px-4 md:px-6 py-6 min-h-0">
         <div className="space-y-6 max-w-4xl mx-auto">
           {messages.length === 0 ? (
-            <ChatWelcome />
+            <ChatWelcome onSuggestionClick={handleSuggestionClick} />
           ) : (
             <AnimatePresence initial={false}>
               {messages.map((message) => (
