@@ -111,8 +111,12 @@ async def oauth_callback_get(
         # Créer un objet utilisateur simplifié avec juste l'ID
         user_to_use = type('User', (), {'id': user_id})
         
-        # L'URL de redirection doit correspondre EXACTEMENT à celle configurée dans Google Cloud Console
-        redirect_uri = f"{settings.API_BASE_URL}{settings.API_V1_STR}/oauth/callback/{service}"
+        # Construire le redirect_uri - Spotify nécessite 127.0.0.1 au lieu de localhost
+        if service == "spotify":
+            base_url = settings.API_BASE_URL.replace("localhost", "127.0.0.1")
+            redirect_uri = f"{base_url}{settings.API_V1_STR}/oauth/callback/{service}"
+        else:
+            redirect_uri = f"{settings.API_BASE_URL}{settings.API_V1_STR}/oauth/callback/{service}"
         
         # Créer un objet OAuthCallback à partir des paramètres de requête
         callback_data = OAuthCallback(
