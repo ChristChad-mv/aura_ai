@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { User, Session } from '@supabase/supabase-js';
-import supabase from '../../supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 
@@ -9,117 +8,86 @@ import { useToast } from '@/hooks/use-toast';
 
 interface AuthContextType {
   user: User | null;
-  session: Session | null;
   loading: boolean;
   signOut: () => Promise<void>;
-  updateSession: (accessToken: string, refreshToken: string) => Promise<void>;
+  refetchUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Update session after successful login
-  const updateSession = async (accessToken: string, refreshToken: string) => {
+  // Refetch user info from API (memoized with useCallback)
+  const refetchUser = useCallback(async () => {
     try {
-      const { data, error } = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken
+      const response = await fetch('/api/v1/users/me', {
+        method: "GET",
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include'
       });
-      if (error) throw error;
-      if (data?.session) {
-        setUser(data.session.user);
-        setSession(data.session);
-      }
-    } catch (error) {
-      console.error('Error updating session:', error);
-      handleAuthError(error as Error);
-    }
-  };
-
-  useEffect(() => {
-    let isMounted = true;
-    const initAuth = async () => {
-      try {
-        setLoading(true);
-        const { data } = await supabase.auth.getSession();
-        if (isMounted) {
-          setSession(data.session);
-          setUser(data.session?.user ?? null);
-          if (session?.user && window.location.pathname === '/login') {
-            navigate('/');
-          }
-        }
-      } catch (error) {
-        console.error('Auth initialization error:', error);
-        if (isMounted) {
-          setSession(null);
+      if (!response.ok) {
+        if (response.status === 401) {
           setUser(null);
+          return;
         }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        throw new Error('Failed to fetch user information');
       }
-    };
-    initAuth();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (isMounted) {
-        setSession(session);
-        setUser(session?.user ?? null);
-      }
-    });
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, [navigate]);
-
-  // Redirect to home if user is logged in and on login page
-  useEffect(() => {
-    if (user && window.location.pathname === '/login') {
-      navigate('/');
+      const userData = await response.json();
+      setUser(userData);
+      console.log(userData);
+    } catch (err) {
+      toast({
+        title: "Failed to get user info",
+        description: err.message,
+        variant: "destructive",
+      });
+      setUser(null);
     }
-  }, [user, navigate]);
+  }, [toast]);
 
-  // Handle authentication errors
-  const handleAuthError = (error: Error) => {
-    console.error('Auth error:', error);
-    toast({
-      title: "Authentication Error",
-      description: error.message,
-      variant: "destructive",
-    });
-  };
+  useEffect(() => {
+    const checkUserSession = async () => {
+      setLoading(true);
+      await refetchUser();
+      setLoading(false);
+    };
+    checkUserSession();
+  }, [refetchUser]);
 
   // Sign out the user
   const signOut = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
       await fetch('/api/v1/auth/logout', {
         method: 'POST',
         credentials: 'include'
       });
       setUser(null);
-      setSession(null);
       navigate('/login');
+      toast({
+        title: "Logged out", 
+        description: "You successfully log out."
+      })
     } catch (error) {
-      handleAuthError(error as Error);
+      console.error('Auth error:', error);
+    toast({
+      title: "Authentication Error",
+      description: error.message,
+      variant: "destructive",
+    });
     }
   };
 
   const value = {
     user,
-    session,
     loading,
     signOut,
-    updateSession
+    refetchUser
   };
 
   return (

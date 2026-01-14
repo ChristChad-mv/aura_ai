@@ -14,7 +14,7 @@ interface LoginCredentials {
 export const useLogin = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const { updateSession } = useAuth();
+  const { refetchUser } = useAuth();
   const navigate = useNavigate();
 
   // Login with email and password
@@ -29,19 +29,21 @@ export const useLogin = () => {
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password,
-        }),
-        credentials: 'include', // Include cookies for session
+        })
       });
+
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Login failed');
-      // Update session with new token
-      await updateSession(data.access_token, data.refresh_token);
+
+      await refetchUser();
+      
       toast({
         title: "Welcome back!",
         description: "You've successfully logged in.",
       });
       navigate("/");
       return { data, error: null };
+
     } catch (error) {
       console.error('Login error:', error);
       const errorMessage = error instanceof Error 
@@ -59,6 +61,7 @@ export const useLogin = () => {
       setIsLoading(false);
     }
   };
+
 
   // Login with Google OAuth
   const loginWithGoogle = async () => {
