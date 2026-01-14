@@ -19,10 +19,12 @@ def setup_logging() -> None:
     """
     
     # Determine log level based on environment
-    if settings.DEBUG or settings.ENVIRONMENT == "development":
-        log_level = logging.DEBUG
-    else:
-        log_level = logging.INFO
+    # TEMPORARILY DISABLED - Set to CRITICAL to disable all logs
+    log_level = logging.CRITICAL
+    # if settings.DEBUG or settings.ENVIRONMENT == "development":
+    #     log_level = logging.DEBUG
+    # else:
+    #     log_level = logging.INFO
     
     # Configure root logger
     root_logger = logging.getLogger()
@@ -77,19 +79,24 @@ def setup_logging() -> None:
     console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
     
-    # Reduce noise from verbose libraries
-    logging.getLogger("urllib3").setLevel(logging.WARNING)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    logging.getLogger("asyncio").setLevel(logging.WARNING)
-    logging.getLogger("google").setLevel(logging.WARNING)
-    logging.getLogger("googleapiclient").setLevel(logging.WARNING)
+    # Disable all logs from all libraries
+    logging.getLogger("urllib3").setLevel(logging.CRITICAL)
+    logging.getLogger("httpx").setLevel(logging.CRITICAL)
+    logging.getLogger("asyncio").setLevel(logging.CRITICAL)
+    logging.getLogger("google").setLevel(logging.CRITICAL)
+    logging.getLogger("googleapiclient").setLevel(logging.CRITICAL)
+    logging.getLogger("google_adk").setLevel(logging.CRITICAL)
+    logging.getLogger("websockets").setLevel(logging.CRITICAL)
+    logging.getLogger("websockets.client").setLevel(logging.CRITICAL)
+    logging.getLogger("uvicorn").setLevel(logging.CRITICAL)
+    logging.getLogger("uvicorn.access").setLevel(logging.CRITICAL)
     
-    # Log startup message
-    logger = logging.getLogger(__name__)
-    logger.info(
-        f"Logging configured - Environment: {settings.ENVIRONMENT}, "
-        f"Level: {logging.getLevelName(log_level)}"
-    )
+    # Startup message disabled
+    # logger = logging.getLogger(__name__)
+    # logger.info(
+    #     f"Logging configured - Environment: {settings.ENVIRONMENT}, "
+    #     f"Level: {logging.getLevelName(log_level)}"
+    # )
 
 
 def get_logger(name: str) -> logging.Logger:
