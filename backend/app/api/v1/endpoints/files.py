@@ -323,27 +323,10 @@ async def get_user_folders(
     
     - **parent_folder_id**: ID du dossier parent (null pour les dossiers racine)
     """
-    try:
-        print(f"🔍 DEBUG ENDPOINT get_user_folders: START")
-        print(f"🔍 DEBUG ENDPOINT: current_user = {current_user}")
-        print(f"🔍 DEBUG ENDPOINT: current_user.id = {current_user.id if current_user else 'None'}")
-        print(f"🔍 DEBUG ENDPOINT: parent_folder_id = {parent_folder_id}")
-        
-        result = await file_service.get_user_folders(
-            user_id=str(current_user.id),
-            parent_folder_id=parent_folder_id
-        )
-        
-        print(f"✅ DEBUG ENDPOINT get_user_folders: SUCCESS - {len(result.get('folders', []))} folders returned")
-        return result
-        
-    except Exception as e:
-        print(f"❌ DEBUG ENDPOINT get_user_folders: EXCEPTION CAUGHT")
-        print(f"❌ Exception type: {type(e).__name__}")
-        print(f"❌ Exception message: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        raise
+    return await file_service.get_user_folders(
+        user_id=str(current_user.id),
+        parent_folder_id=parent_folder_id
+    )
 
 
 @router.get("/folders/{folder_id}", response_model=dict)
