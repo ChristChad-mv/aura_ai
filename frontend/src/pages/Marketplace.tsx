@@ -15,11 +15,13 @@ import {
   Filter,
   Loader2,
   ExternalLink,
-  CheckCircle
+  CheckCircle,
+  AlertCircle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { useAuth } from "@/context/AuthContext";
+import { Link } from "react-router-dom";
 
 const CLIENT_IDS: Record<string, string> = {
   gmail: import.meta.env.VITE_GOOGLE_CLIENT_ID,
@@ -45,12 +47,12 @@ export default function Marketplace() {
   const {
     services,
     isLoading,
-    error,
-    isServiceConnected
+    error
   } = useIntegrations();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [connectedFilter, setConnectedFilter] = useState<string>("all"); // 'all', 'connected', 'not-connected'
 
   const { user } = useAuth();
 
@@ -77,7 +79,7 @@ export default function Marketplace() {
       const redirect = `${import.meta.env.VITE_API_BASE_URL}/api/v1/oauth/callback/${serviceId}`;
   
       // Scopes par défaut
-      let scope = defaultScopes.join(" ");
+      const scope = defaultScopes.join(" ");
   
       const params = new URLSearchParams({
         client_id: clientId,
@@ -137,12 +139,18 @@ export default function Marketplace() {
     }
   };
 
-  // Filtrer les services selon la recherche et la catégorie
+  // Filtrer les services selon la recherche, la catégorie et le statut de connexion
   const filteredServices = services.filter(service => {
     const matchesSearch = service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          service.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "all" || service.category === selectedCategory;
-    return matchesSearch && matchesCategory;
+    
+    const matchesConnectedFilter = 
+      connectedFilter === "all" || 
+      (connectedFilter === "connected" && service.integration_status !== null) ||
+      (connectedFilter === "not-connected" && service.integration_status === null);
+    
+    return matchesSearch && matchesCategory && matchesConnectedFilter;
   });
 
   // Grouper les services par catégorie
@@ -156,6 +164,11 @@ export default function Marketplace() {
 
   // Obtenir les catégories uniques
   const categories = [...new Set(services.map(s => s.category))];
+
+  // Compter les services connectés et inactifs
+  const connectedServicesCount = services.filter(s => s.integration_status === 'active').length;
+  const inactiveServicesCount = services.filter(s => s.integration_status === 'inactive').length;
+  const totalConnectedCount = connectedServicesCount + inactiveServicesCount;
 
   if (isLoading) {
     return (
@@ -178,8 +191,8 @@ export default function Marketplace() {
           </div>
 
           {/* Search and Filter */}
-          <div className="flex flex-col sm:flex-row gap-4 max-w-2xl">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap gap-4 items-center">
+            <div className="relative flex-1 min-w-[250px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 placeholder="Rechercher un service..."
@@ -204,6 +217,19 @@ export default function Marketplace() {
                 ))}
               </select>
             </div>
+
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-muted-foreground" />
+              <select
+                value={connectedFilter}
+                onChange={(e) => setConnectedFilter(e.target.value)}
+                className="px-3 py-2 border rounded-md bg-background text-foreground"
+              >
+                <option value="all">Tous les statuts</option>
+                <option value="connected">Connectés</option>
+                <option value="not-connected">Non connectés</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -216,40 +242,40 @@ export default function Marketplace() {
             <Card>
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{connectedServicesCount}</p>
+                    <p className="text-sm text-muted-foreground">Services actifs</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center">
+                    <AlertCircle className="w-5 h-5 text-yellow-600" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{inactiveServicesCount}</p>
+                    <p className="text-sm text-muted-foreground">Services inactifs</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                     <Shield className="w-5 h-5 text-primary" />
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{services.length}</p>
                     <p className="text-sm text-muted-foreground">Services disponibles</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
-                    <CheckCircle className="w-5 h-5 text-accent" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold">{services.filter(s => isServiceConnected(s.id)).length}</p>
-                    <p className="text-sm text-muted-foreground">Déjà connectés</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
-                    <ExternalLink className="w-5 h-5 text-green-600" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold">OAuth 2.0</p>
-                    <p className="text-sm text-muted-foreground">Sécurisé</p>
                   </div>
                 </div>
               </CardContent>
@@ -267,21 +293,29 @@ export default function Marketplace() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {categoryServices.map((service) => {
                   const IconComponent = serviceIcons[service.id] || Shield;
-                  const isConnected = isServiceConnected(service.id);
+                  const isActive = service.integration_status === 'active';
+                  const isInactive = service.integration_status === 'inactive';
+                  const isConnected = isActive || isInactive;
+                  
+                  // Appliquer des styles différents selon le statut
+                  const cardClassName = `service-card hover:shadow-lg transition-shadow ${isInactive ? 'opacity-70' : ''}`;
                   
                   return (
-                    <Card key={service.id} className="service-card hover:shadow-lg transition-shadow">
+                    <Card key={service.id} className={cardClassName}>
                       <CardHeader className="pb-4">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center">
-                              <IconComponent className="w-6 h-6 text-primary" />
+                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${isInactive ? 'bg-gradient-to-br from-gray-100 to-gray-200' : 'bg-gradient-to-br from-primary/10 to-accent/10'}`}>
+                              <IconComponent className={`w-6 h-6 ${isInactive ? 'text-gray-500' : 'text-primary'}`} />
                             </div>
                             <div>
                               <CardTitle className="text-lg flex items-center gap-2">
                                 {service.name}
-                                {isConnected && (
-                                  <CheckCircle className="w-4 h-4 text-green-500" />
+                                {isActive && (
+                                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                                )}
+                                {isInactive && (
+                                  <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
                                 )}
                               </CardTitle>
                               <Badge className={getCategoryBadgeColor(service.category)}>
@@ -315,24 +349,41 @@ export default function Marketplace() {
                             </ul>
                           </div>
 
-                          <Button
-                            onClick={() => handleConnectService(service.id, service.auth_url, service.default_scopes)}
-                            disabled={isConnected}
-                            className="w-full"
-                            variant={isConnected ? "outline" : "default"}
-                          >
-                            {isConnected ? (
-                              <>
-                                <CheckCircle className="w-4 h-4 mr-2" />
-                                Connecté
-                              </>
-                            ) : (
-                              <>
-                                <ExternalLink className="w-4 h-4 mr-2" />
-                                Connecter
-                              </>
-                            )}
-                          </Button>
+                          {!isConnected ? (
+                            // Service non connecté - Bouton de connexion
+                            <Button
+                              onClick={() => handleConnectService(service.id, service.auth_url, service.default_scopes)}
+                              className="w-full"
+                              variant="default"
+                            >
+                              <ExternalLink className="w-4 h-4 mr-2" />
+                              Connecter
+                            </Button>
+                          ) : isActive ? (
+                            // Service actif - Afficher le bouton Paramètres
+                            <div className="flex gap-2">
+                              <Link to="/integrations" className="w-full">
+                                <Button
+                                  variant="outline"
+                                  className="w-full"
+                                >
+                                  <CheckCircle className="w-4 h-4 mr-2" />
+                                  Déjà connecté
+                                </Button>
+                              </Link>
+                            </div>
+                          ) : (
+                            // Service inactif - Afficher le bouton Réactiver
+                            <Link to="/integrations" className="w-full">
+                              <Button
+                                variant="secondary"
+                                className="w-full"
+                              >
+                                <AlertCircle className="w-4 h-4 mr-2" />
+                                Inactif
+                              </Button>
+                            </Link>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -353,6 +404,23 @@ export default function Marketplace() {
                 </p>
               </CardContent>
             </Card>
+          )}
+
+          {/* Manage Connections Banner */}
+          {totalConnectedCount > 0 && (
+            <div className="bg-primary/5 rounded-lg p-6 mb-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div>
+                <h3 className="font-semibold text-lg">Vous avez {totalConnectedCount} service{totalConnectedCount > 1 ? 's' : ''} connecté{totalConnectedCount > 1 ? 's' : ''}</h3>
+                <p className="text-sm text-muted-foreground">
+                  Gérez vos connexions existantes, activez ou désactivez des services selon vos besoins.
+                </p>
+              </div>
+              <Link to="/integrations">
+                <Button variant="default">
+                  Gérer mes intégrations
+                </Button>
+              </Link>
+            </div>
           )}
 
           {/* Security Notice */}
