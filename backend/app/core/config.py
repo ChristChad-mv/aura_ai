@@ -1,6 +1,12 @@
 from typing import List, Union, Optional
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+from pathlib import Path
+from dotenv import load_dotenv
+
+# CRITIQUE: Charger le .env AVANT de définir la classe Settings
+env_path = Path(__file__).parent.parent.parent / ".env"
+load_dotenv(dotenv_path=env_path, override=True)
 
 class Settings(BaseSettings):
     """
@@ -35,39 +41,55 @@ class Settings(BaseSettings):
     # Google Cloud settings
     GCP_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
     GCP_LOCATION: str = Field("us-central1", env="GCP_LOCATION")
+    GOOGLE_CLOUD_PROJECT: str = Field("", env="GOOGLE_CLOUD_PROJECT")  # Alias pour compatibilité
+    GOOGLE_CLOUD_LOCATION: str = Field("us-central1", env="GOOGLE_CLOUD_LOCATION")
+    
     REASONING_ENGINE_APP_NAME: str = Field("", env="REASONING_ENGINE_APP_NAME")
     USE_VERTEX_AI: bool = Field(False, env="USE_VERTEX_AI")
+    AGENT_NAME: str = Field("aura", env="AGENT_NAME")
     
     # Google Cloud Storage settings (pour la Library)
-    GCS_BUCKET_NAME: str = Field("", env="GOOGLE_CLOUD_STAGING_BUCKET")
+    GOOGLE_CLOUD_STAGING_BUCKET: str = Field("", env="GOOGLE_CLOUD_STAGING_BUCKET")
+    GCS_BUCKET_NAME: str = Field("", env="GOOGLE_CLOUD_STAGING_BUCKET")  # Alias
     GCS_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
+    
+    # Service Account - Gestion locale vs production
     GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = Field(None, env="GOOGLE_APPLICATION_CREDENTIALS")
+    GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: Optional[str] = Field(None, env="GOOGLE_SERVICE_ACCOUNT_KEY_BASE64")
     
     # Supabase settings
     SUPABASE_URL: str = Field("", env="SUPABASE_URL")
     SUPABASE_KEY: str = Field("", env="SUPABASE_KEY")
 
-    # OAuth settings - Modifié pour correspondre aux variables dans .env
-    OAUTH_CLIENT_ID_GOOGLE: str = Field("", env="CLIENT_ID_GOOGLE")
-    OAUTH_CLIENT_SECRET_GOOGLE: str = Field("", env="CLIENT_SECRET_GOOGLE")
+    # OAuth settings - Modifié pour correspondre aux variables dans .env  
+    OAUTH_CLIENT_ID_GOOGLE: str = Field("", validation_alias="CLIENT_ID_GOOGLE")
+    OAUTH_CLIENT_SECRET_GOOGLE: str = Field("", validation_alias="CLIENT_SECRET_GOOGLE")
     
     # Service integration settings
     SERVICE_VALIDATION_ENABLED: bool = Field(True, env="SERVICE_VALIDATION_ENABLED")
     SERVICE_VALIDATION_CACHE_TTL: int = Field(300, env="SERVICE_VALIDATION_CACHE_TTL")  # 5 minutes in seconds
     
-    # Ajout des variables supplémentaires mentionnées dans l'erreur
-    GOOGLE_API_KEY: Optional[str] = None
-    GOOGLE_GENAI_USE_VERTEXAI: Optional[bool] = None
-    GOOGLE_CLOUD_PROJECT: Optional[str] = None
-    GOOGLE_CLOUD_LOCATION: Optional[str] = None
-    AGENT_NAME: Optional[str] = None
-    # GOOGLE_CLOUD_STAGING_BUCKET déjà défini comme GCS_BUCKET_NAME ligne 42
-    DATABASE_URL: Optional[str] = None
+    # Redis settings (pour rate limiting et caching)
+    REDIS_HOST: str = Field("localhost", env="REDIS_HOST")
+    REDIS_PORT: int = Field(6379, env="REDIS_PORT")
+    REDIS_DB: int = Field(0, env="REDIS_DB")
+    REDIS_PASSWORD: Optional[str] = Field(None, env="REDIS_PASSWORD")
+    REDIS_ENABLED: bool = Field(True, env="REDIS_ENABLED")  # Permet de désactiver Redis en dev/test
     
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"  # Permettre les variables supplémentaires
+    # Google AI settings
+    GOOGLE_API_KEY: Optional[str] = Field(None, env="GOOGLE_API_KEY")
+    GOOGLE_GENAI_USE_VERTEXAI: bool = Field(False, env="GOOGLE_GENAI_USE_VERTEXAI")
+    
+    # Database URL (direct PostgreSQL si besoin)
+    DATABASE_URL: Optional[str] = Field(None, env="DATABASE_URL")
+    
+    # Agent Engine endpoints (pour production)
+    AGENT_ENGINE_ENDPOINT: Optional[str] = Field(None, env="AGENT_ENGINE_ENDPOINT")
+    
+    model_config = SettingsConfigDict(
+        case_sensitive=True,
+        extra='ignore'
+    )
 
 
 settings = Settings()
