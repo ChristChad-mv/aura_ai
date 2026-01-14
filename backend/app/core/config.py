@@ -3,10 +3,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 from pathlib import Path
 from dotenv import load_dotenv
+import os
 
-# CRITIQUE: Charger le .env AVANT de définir la classe Settings
-env_path = Path(__file__).parent.parent.parent / ".env"
-load_dotenv(dotenv_path=env_path, override=True)
+# =============================================================================
+# ENVIRONMENT LOADING - Load .env file BEFORE defining Settings class
+# =============================================================================
+# Get the backend root directory (where .env file is located)
+BACKEND_ROOT = Path(__file__).parent.parent.parent
+env_path = BACKEND_ROOT / ".env"
+
+# Load .env file with override to ensure latest values are used
+if env_path.exists():
+    load_dotenv(dotenv_path=env_path, override=True)
+    print(f"✅ Loaded environment variables from: {env_path}")
+else:
+    print(f"⚠️  Warning: .env file not found at {env_path}")
+    print(f"ℹ️  Using system environment variables only")
 
 class Settings(BaseSettings):
     """
@@ -55,7 +67,7 @@ class Settings(BaseSettings):
     GOOGLE_CLOUD_LOCATION: str = Field("us-central1", env="GOOGLE_CLOUD_LOCATION")
     
     REASONING_ENGINE_APP_NAME: str = Field("", env="REASONING_ENGINE_APP_NAME")
-    USE_VERTEX_AI: bool = Field(False, env="USE_VERTEX_AI")
+    USE_VERTEX_AI: bool = Field(True, env="USE_VERTEX_AI")
     AGENT_NAME: str = Field("aura", env="AGENT_NAME")
     
     # Google Cloud Storage settings (pour la Library)
@@ -72,9 +84,9 @@ class Settings(BaseSettings):
     SUPABASE_URL: str = Field("", env="SUPABASE_URL")
     SUPABASE_KEY: str = Field("", env="SUPABASE_KEY")
 
-    # OAuth settings - Modifié pour correspondre aux variables dans .env  
-    OAUTH_CLIENT_ID_GOOGLE: str = Field("", validation_alias="CLIENT_ID_GOOGLE")
-    OAUTH_CLIENT_SECRET_GOOGLE: str = Field("", validation_alias="CLIENT_SECRET_GOOGLE")
+    # OAuth settings - Google Services
+    OAUTH_CLIENT_ID_GOOGLE: str = Field("", env="OAUTH_CLIENT_ID_GOOGLE")
+    OAUTH_CLIENT_SECRET_GOOGLE: str = Field("", env="OAUTH_CLIENT_SECRET_GOOGLE")
     
     # Service integration settings
     SERVICE_VALIDATION_ENABLED: bool = Field(True, env="SERVICE_VALIDATION_ENABLED")
@@ -101,6 +113,70 @@ class Settings(BaseSettings):
     
     # Agent Engine endpoints (pour production)
     AGENT_ENGINE_ENDPOINT: Optional[str] = Field(None, env="AGENT_ENGINE_ENDPOINT")
+
+    # Vertex AI RAG settings
+    EMBEDDING_MODEL: str = Field("publishers/google/models/text-embedding-005", env="EMBEDDING_MODEL")
+    MODEL_ID: str = Field("gemini-2.5-flash", env="MODEL_ID")
+    
+    # =============================================================================
+    # HELPER PROPERTIES - Path resolution and convenience methods
+    # =============================================================================
+    
+    @property
+    def backend_root(self) -> Path:
+        """Get the backend root directory"""
+        return BACKEND_ROOT
+    
+    @property
+    def credentials_json_path(self) -> Path:
+        """
+        Get the path to credentials.json for Gmail/Calendar OAuth.
+        This is the Desktop OAuth credentials file used for Gmail/Calendar tools.
+        Located in the aura_ai_agent folder at project root.
+        """
+        # credentials.json is in /aura_ai_agent/ at project root, not in backend/
+        return self.backend_root.parent / "aura_ai_agent" / "credentials.json"
+    
+    @property
+    def service_account_path(self) -> Optional[Path]:
+        """
+        Get the path to service-account.json for GCP services.
+        Returns None if not configured.
+        """
+        if self.GOOGLE_APPLICATION_CREDENTIALS:
+            path = Path(self.GOOGLE_APPLICATION_CREDENTIALS)
+            # If relative path, make it absolute from backend root
+            if not path.is_absolute():
+                path = self.backend_root / path
+            return path if path.exists() else None
+        return None
+    
+    def validate_credentials(self) -> dict:
+        """
+        Validate all credential files and return status.
+        Useful for debugging configuration issues.
+        """
+        status = {
+            "environment": self.ENVIRONMENT,
+            "service_account": {
+                "configured": bool(self.GOOGLE_APPLICATION_CREDENTIALS or self.GOOGLE_SERVICE_ACCOUNT_KEY_BASE64),
+                "file_exists": self.service_account_path.exists() if self.service_account_path else False,
+                "path": str(self.service_account_path) if self.service_account_path else None,
+            },
+            "gmail_calendar_credentials": {
+                "enabled": self.GMAIL_CALENDAR_ENABLED,
+                "file_exists": self.credentials_json_path.exists(),
+                "path": str(self.credentials_json_path),
+            },
+            "supabase": {
+                "configured": bool(self.SUPABASE_URL and self.SUPABASE_KEY),
+            },
+            "gcp_project": {
+                "configured": bool(self.GCP_PROJECT_ID or self.GOOGLE_CLOUD_PROJECT),
+                "project_id": self.GCP_PROJECT_ID or self.GOOGLE_CLOUD_PROJECT,
+            }
+        }
+        return status
     
     model_config = SettingsConfigDict(
         case_sensitive=True,
