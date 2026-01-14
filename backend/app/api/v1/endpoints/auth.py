@@ -1,22 +1,18 @@
-import redis
+import logging
 from fastapi import Request, APIRouter, HTTPException, Response, Cookie, Depends
 from typing import Optional
 from app.schemas.token import Token, UserLogin, UserSignUp
 from app.db.supabase_client import create_supabase_client
 from app.core.config import settings
+from app.core.redis_client import get_redis_client
 from app.schemas.oauth import LoginSuccessResponse, SignUpSuccessResponse
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
-# Initialize Redis client
-redis_client = redis.Redis(
-    host='localhost', 
-    port=6379, 
-    db=0,
-    decode_responses=True
-)
+# Rate limiting configuration
 MAX_ATTEMPTS = 5
-BLOCK_TIME = 5 * 60
+BLOCK_TIME = 5 * 60  # 5 minutes
 
 @router.post("/login")
 async def login(
@@ -39,6 +35,9 @@ async def login(
     """
     # Get Supabase client when needed
     supabase = create_supabase_client()
+    
+    # Get Redis client (may be None if Redis is disabled)
+    redis_client = get_redis_client()
 
     email = user_credentials.email
     ip = request.client.host
@@ -46,17 +45,21 @@ async def login(
     email_key = f"login_attempts:email:{email}"
     ip_key = f"login_attempts:ip:{ip}"
 
-    if redis_client.exists(f"{email_key}:blocked"):
-        raise HTTPException(
-            status_code=429, 
-            detail="Too many failed login attempts for this email. Please try again later"
-        )
+    # Rate limiting checks (only if Redis is available)
+    if redis_client:
+        if redis_client.exists(f"{email_key}:blocked"):
+            raise HTTPException(
+                status_code=429, 
+                detail="Too many failed login attempts for this email. Please try again later"
+            )
 
-    if redis_client.exists(f"{ip_key}:blocked"):
-        raise HTTPException(
-            status_code=429, 
-            detail="Too many failed login attempts for this IP address. Please try again later"
-        )
+        if redis_client.exists(f"{ip_key}:blocked"):
+            raise HTTPException(
+                status_code=429, 
+                detail="Too many failed login attempts for this IP address. Please try again later"
+            )
+    else:
+        logger.warning("Redis not available - rate limiting disabled for login")
 
     try:
         # Authenticate with Supabase
@@ -73,9 +76,10 @@ async def login(
         
         session = auth_response.session
         
-        # Reset attempts on success
-        redis_client.delete(email_key)
-        redis_client.delete(ip_key)
+        # Reset attempts on success (only if Redis is available)
+        if redis_client:
+            redis_client.delete(email_key)
+            redis_client.delete(ip_key)
         
         # Set secure HTTP-only cookie for access token (environment-aware)
         response.set_cookie(
@@ -108,19 +112,22 @@ async def login(
         # Re-raise HTTP exceptions
         raise
     except Exception as e:
-        # Rate limiting on failure
-        email_attempts = redis_client.incr(email_key)
-        ip_attempts = redis_client.incr(ip_key)
+        # Rate limiting on failure (only if Redis is available)
+        if redis_client:
+            email_attempts = redis_client.incr(email_key)
+            ip_attempts = redis_client.incr(ip_key)
 
-        if email_attempts == 1:
-            redis_client.expire(email_key, BLOCK_TIME)
-        if ip_attempts == 1:
-            redis_client.expire(ip_key, BLOCK_TIME)
+            if email_attempts == 1:
+                redis_client.expire(email_key, BLOCK_TIME)
+            if ip_attempts == 1:
+                redis_client.expire(ip_key, BLOCK_TIME)
 
-        if email_attempts >= MAX_ATTEMPTS:
-            redis_client.set(f"{email_key}:blocked", 1, ex=BLOCK_TIME)
-        if ip_attempts >= MAX_ATTEMPTS:
-            redis_client.set(f"{ip_key}:blocked", 1, ex=BLOCK_TIME) 
+            if email_attempts >= MAX_ATTEMPTS:
+                redis_client.set(f"{email_key}:blocked", 1, ex=BLOCK_TIME)
+            if ip_attempts >= MAX_ATTEMPTS:
+                redis_client.set(f"{ip_key}:blocked", 1, ex=BLOCK_TIME)
+        
+        logger.warning(f"Failed login attempt for {email} from {ip}")
 
         raise HTTPException(
             status_code=401,
@@ -149,10 +156,14 @@ async def signup(
     # Get Supabase client when needed
     supabase = create_supabase_client()
     
+    # Get Redis client (may be None if Redis is disabled)
+    redis_client = get_redis_client()
+    
     ip = request.client.host
     ip_key = f"signup_attempts:ip:{ip}"
 
-    if redis_client.exists(f"{ip_key}:blocked"):
+    # Rate limiting check (only if Redis is available)
+    if redis_client and redis_client.exists(f"{ip_key}:blocked"):
         raise HTTPException(
             status_code=429, 
             detail="Too many sign up attempts for this IP. Please try again later"
@@ -216,8 +227,9 @@ async def signup(
             max_age=3600 * 24 * 30  # 30 days
         )
 
-        # Reset attempts on success
-        redis_client.delete(ip_key)
+        # Reset attempts on success (only if Redis is available)
+        if redis_client:
+            redis_client.delete(ip_key)
 
         # Return success response (no tokens in response body for security)
         return SignUpSuccessResponse(
@@ -229,12 +241,15 @@ async def signup(
         # Re-raise HTTP exceptions
         raise
     except Exception as e:
-        # Rate limiting on failure
-        ip_attempts = redis_client.incr(ip_key)
-        if ip_attempts == 1:
-            redis_client.expire(ip_key, BLOCK_TIME)
-        if ip_attempts >= MAX_ATTEMPTS:
-            redis_client.set(f"{ip_key}:blocked", 1, ex=BLOCK_TIME)
+        # Rate limiting on failure (only if Redis is available)
+        if redis_client:
+            ip_attempts = redis_client.incr(ip_key)
+            if ip_attempts == 1:
+                redis_client.expire(ip_key, BLOCK_TIME)
+            if ip_attempts >= MAX_ATTEMPTS:
+                redis_client.set(f"{ip_key}:blocked", 1, ex=BLOCK_TIME)
+        
+        logger.warning(f"Failed signup attempt from {ip}: {str(e)}")
 
         raise HTTPException(
             status_code=400,
