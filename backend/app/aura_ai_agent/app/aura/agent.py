@@ -4,7 +4,6 @@ Jarvis agent configuration.
 from google.adk.agents import LlmAgent
 from .tools import get_current_time
 from .toolsets import GmailToolset, CalendarToolset
-from app.core.security import before_tool_callback
 
 # Initialize toolsets
 gmail_toolset = GmailToolset()
@@ -126,6 +125,5 @@ root_agent = LlmAgent(
     tools=[
         gmail_toolset,
         calendar_toolset,
-    ],
-    before_tool_callback=before_tool_callback
+    ]
 )
