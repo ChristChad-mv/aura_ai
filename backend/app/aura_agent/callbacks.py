@@ -24,6 +24,7 @@ async def before_agent_callback(callback_context: CallbackContext) -> Optional[t
     agent_name = callback_context.agent_name
     invocation_id = callback_context.invocation_id
     
+    print(f"Inv : ({invocation_id})")
     # Extract user_id from session state (set by ADK service)
     user_id = callback_context.state.get("user_id")
     
@@ -83,4 +84,6 @@ async def before_agent_callback(callback_context: CallbackContext) -> Optional[t
     # This makes them available to all tools via tool_context.state
     callback_context.state["user_credentials"] = user_credentials
     # Return None to allow the agent to proceed normally
+    print(f"User credentials : {user_credentials.keys()}")
+    print(f"User credentials : {callback_context.state['user_info']}")
     return None
