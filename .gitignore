@@ -43,6 +43,9 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
+# Exception: Don't ignore frontend/src/lib (TypeScript config files)
+!frontend/src/lib/
+
 # Environments - All .env files at any level
 .env
 .env.*
