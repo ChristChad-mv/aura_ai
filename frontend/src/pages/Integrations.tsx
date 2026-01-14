@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -12,99 +12,72 @@ import {
   MapPin,
   Shield,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useIntegrations } from "@/hooks/useIntegrations";
 
-interface Integration {
-  id: string;
-  name: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-  isConnected: boolean;
-  category: "productivity" | "media" | "lifestyle";
-  permissions: string[];
-}
-
-const integrations: Integration[] = [
-  {
-    id: "gmail",
-    name: "Gmail",
-    description: "Read, send, and manage your emails seamlessly",
-    icon: Mail,
-    isConnected: false,
-    category: "productivity",
-    permissions: ["Read emails", "Send emails", "Manage folders"]
-  },
-  {
-    id: "calendar",
-    name: "Google Calendar",
-    description: "Schedule meetings and manage your calendar",
-    icon: Calendar,
-    isConnected: false,
-    category: "productivity", 
-    permissions: ["View events", "Create events", "Update events"]
-  },
-  {
-    id: "photos",
-    name: "Google Photos",
-    description: "Access and organize your photo library",
-    icon: ImageIcon,
-    isConnected: false,
-    category: "media",
-    permissions: ["View photos", "Upload photos", "Create albums"]
-  },
-  {
-    id: "drive",
-    name: "Google Drive",
-    description: "Manage files and documents in your drive",
-    icon: FileText,
-    isConnected: false,
-    category: "productivity",
-    permissions: ["Read files", "Create files", "Share files"]
-  },
-  {
-    id: "spotify",
-    name: "Spotify",
-    description: "Control music playback and manage playlists",
-    icon: Music,
-    isConnected: false,
-    category: "media",
-    permissions: ["Control playback", "View playlists", "Create playlists"]
-  },
-  {
-    id: "maps",
-    name: "Google Maps",
-    description: "Get directions and location information",
-    icon: MapPin,
-    isConnected: false,
-    category: "lifestyle",
-    permissions: ["Location access", "Search places", "Get directions"]
-  }
-];
+// Map des icônes par service
+const serviceIcons: Record<string, React.ComponentType<{ className?: string }>> = {
+  "gmail": Mail,
+  "google-calendar": Calendar,
+  "google-photos": ImageIcon,
+  "google-drive": FileText,
+  "spotify": Music,
+  "google-maps": MapPin,
+};
 
 export default function Integrations() {
-  const [connectedServices, setConnectedServices] = useState<Set<string>>(new Set());
   const { toast } = useToast();
+  const {
+    services,
+    integrations, // Utiliser 'integrations' au lieu de 'activeIntegrations'
+    isLoading,
+    error,
+    toggleIntegration,
+    isServiceConnected
+  } = useIntegrations();
 
-  const handleToggleConnection = (serviceId: string) => {
-    setConnectedServices(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(serviceId)) {
-        newSet.delete(serviceId);
+  // Gestion des erreurs
+  useEffect(() => {
+    if (error) {
+      toast({
+        title: "Error",
+        description: error,
+        variant: "destructive",
+      });
+    }
+  }, [error, toast]);
+
+  const handleToggleConnection = async (serviceId: string) => {
+    try {
+      const integration = integrations.find(i => i.service_id === serviceId);
+      const serviceName = services.find(s => s.id === serviceId)?.name;
+      
+      if (integration) {
+        // Si l'intégration existe, on peut la désactiver/activer
+        await toggleIntegration(integration.id, !integration.is_active);
+        
         toast({
-          title: "Service Disconnected",
-          description: `Successfully disconnected from ${integrations.find(i => i.id === serviceId)?.name}`,
+          title: integration.is_active ? "Service Disconnected" : "Service Connected",
+          description: `Successfully ${integration.is_active ? 'disconnected from' : 'connected to'} ${serviceName}`,
         });
       } else {
-        newSet.add(serviceId);
+        // Si pas d'intégration, on devrait rediriger vers OAuth (à implémenter plus tard)
         toast({
-          title: "Service Connected",
-          description: `Successfully connected to ${integrations.find(i => i.id === serviceId)?.name}`,
+          title: "OAuth Integration",
+          description: `OAuth connection for ${serviceName} will be implemented soon`,
+          variant: "default",
         });
       }
-      return newSet;
-    });
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: err instanceof Error ? err.message : "Failed to toggle service connection",
+        variant: "destructive",
+      });
+    }
   };
 
   const getCategoryBadgeColor = (category: string) => {
@@ -120,13 +93,25 @@ export default function Integrations() {
     }
   };
 
-  const groupedIntegrations = integrations.reduce((acc, integration) => {
-    if (!acc[integration.category]) {
-      acc[integration.category] = [];
+  // Grouper les services par catégorie
+  const groupedServices = services.reduce((acc, service) => {
+    if (!acc[service.category]) {
+      acc[service.category] = [];
     }
-    acc[integration.category].push(integration);
+    acc[service.category].push(service);
     return acc;
-  }, {} as Record<string, Integration[]>);
+  }, {} as Record<string, typeof services>);
+
+  if (isLoading) {
+    return (
+      <div className="w-full h-full flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Filtrer les intégrations actives pour les stats
+  const activeIntegrations = integrations.filter(integration => integration.is_active);
 
   return (
     <div className="w-full h-full">
@@ -151,7 +136,7 @@ export default function Integrations() {
                     <CheckCircle className="w-5 h-5 text-primary" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">{connectedServices.size}</p>
+                    <p className="text-2xl font-bold">{activeIntegrations.length}</p>
                     <p className="text-sm text-muted-foreground">Connected</p>
                   </div>
                 </div>
@@ -165,7 +150,7 @@ export default function Integrations() {
                     <Shield className="w-5 h-5 text-accent" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">{integrations.length}</p>
+                    <p className="text-2xl font-bold">{services.length}</p>
                     <p className="text-sm text-muted-foreground">Available</p>
                   </div>
                 </div>
@@ -188,52 +173,55 @@ export default function Integrations() {
           </div>
 
           {/* Integration Categories */}
-          {Object.entries(groupedIntegrations).map(([category, categoryIntegrations]) => (
+          {Object.entries(groupedServices).map(([category, categoryServices]) => (
             <div key={category} className="mb-8">
               <h2 className="text-xl font-semibold mb-4 capitalize">{category}</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {categoryIntegrations.map((integration) => (
-                  <Card key={integration.id} className="integration-card">
-                    <CardHeader className="pb-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center">
-                            <integration.icon className="w-5 h-5 text-primary" />
+                {categoryServices.map((service) => {
+                  const IconComponent = serviceIcons[service.id] || Shield;
+                  return (
+                    <Card key={service.id} className="integration-card">
+                      <CardHeader className="pb-4">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center">
+                              <IconComponent className="w-5 h-5 text-primary" />
+                            </div>
+                            <div>
+                              <CardTitle className="text-lg">{service.name}</CardTitle>
+                              <Badge className={getCategoryBadgeColor(service.category)}>
+                                {service.category}
+                              </Badge>
+                            </div>
                           </div>
-                          <div>
-                            <CardTitle className="text-lg">{integration.name}</CardTitle>
-                            <Badge className={getCategoryBadgeColor(integration.category)}>
-                              {integration.category}
-                            </Badge>
-                          </div>
+                          <Switch
+                            checked={isServiceConnected(service.id)}
+                            onCheckedChange={() => handleToggleConnection(service.id)}
+                          />
                         </div>
-                        <Switch
-                          checked={connectedServices.has(integration.id)}
-                          onCheckedChange={() => handleToggleConnection(integration.id)}
-                        />
-                      </div>
-                    </CardHeader>
-                    
-                    <CardContent>
-                      <CardDescription className="mb-4">
-                        {integration.description}
-                      </CardDescription>
+                      </CardHeader>
                       
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium text-muted-foreground">Permissions:</p>
-                        <ul className="text-xs text-muted-foreground space-y-1">
-                          {integration.permissions.map((permission, index) => (
-                            <li key={index} className="flex items-center gap-2">
-                              <div className="w-1 h-1 bg-primary rounded-full" />
-                              {permission}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                      <CardContent>
+                        <CardDescription className="mb-4">
+                          {service.description}
+                        </CardDescription>
+                        
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium text-muted-foreground">Permissions:</p>
+                          <ul className="text-xs text-muted-foreground space-y-1">
+                            {service.default_scopes.map((scope, index) => (
+                              <li key={index} className="flex items-center gap-2">
+                                <div className="w-1 h-1 bg-primary rounded-full" />
+                                {scope}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             </div>
           ))}

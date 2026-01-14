@@ -1,174 +1,161 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../context/AuthContext';
 import supabase from '../../supabaseClient';
-import { Database } from '../../database.types';
 
-type Service = Database['public']['Tables']['services']['Row'];
-type Integration = Database['public']['Tables']['integrations']['Row'];
-
-interface UseIntegrationsReturn {
-  services: Service[];
-  userIntegrations: Integration[];
-  activeIntegrations: string[];
-  isLoading: boolean;
-  error: Error | null;
-  connectService: (serviceId: string) => Promise<void>;
-  disconnectService: (serviceId: string) => Promise<boolean>;
-  isServiceConnected: (serviceId: string) => boolean;
+// Type simple qui correspond exactement à ce que retourne get_available_services
+interface Service {
+  id: string;
+  name: string;
+  description: string;
+  logo_url: string;
+  is_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+  auth_url: string;
+  category: string;
+  default_scopes: string[]; // ← Changer unknown[] en string[]
 }
 
-export const useIntegrations = (): UseIntegrationsReturn => {
+// Type simple qui correspond exactement à ce que retourne get_user_integrations
+interface UserIntegration {
+  id: string;
+  user_id: string;
+  service_id: string;
+  service_name: string;
+  service_logo_url: string;
+  access_token: string;
+  refresh_token: string | null;
+  token_expires_at: string | null;
+  service_data: Record<string, unknown>;
+  scopes: string[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// Type simple qui correspond exactement à ce que retourne update_integration_status
+interface IntegrationFromDB {
+  id: string;
+  user_id: string;
+  service_id: string;
+  credentials: Record<string, unknown>;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// Types pour les réponses RPC
+type SupabaseResponse<T> = {
+  data: T | null;
+  error: Error | null;
+};
+
+export const useIntegrations = () => {
   const { user } = useAuth();
   const [services, setServices] = useState<Service[]>([]);
-  const [userIntegrations, setUserIntegrations] = useState<Integration[]>([]);
+  const [integrations, setIntegrations] = useState<UserIntegration[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Fetch all available services
-  useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('services')
-          .select('*')
-          .order('name');
-
-        if (error) {
-          throw error;
-        }
-
-        setServices(data || []);
-      } catch (err) {
-        console.error('Error fetching services:', err);
-        setError(err instanceof Error ? err : new Error('Failed to fetch services'));
-      }
-    };
-
-    fetchServices();
+  // Récupérer les services disponibles
+  const fetchServices = useCallback(async () => {
+    try {
+      const response = await supabase.rpc('get_available_services');
+      const { data, error } = response as SupabaseResponse<Service[]>;
+      if (error) throw error;
+      setServices(data || []);
+    } catch (err) {
+      console.error('Error fetching services:', err);
+      setError('Failed to load services');
+    }
   }, []);
 
-  // Fetch user's integrations when user is authenticated
+  // Récupérer les intégrations de l'utilisateur
+  const fetchUserIntegrations = useCallback(async () => {
+    if (!user?.id) return;
+
+    try {
+      const response = await supabase.rpc('get_user_integrations', {
+        p_user_id: user.id
+      });
+      const { data, error } = response as SupabaseResponse<UserIntegration[]>;
+      if (error) throw error;
+      setIntegrations(data || []);
+    } catch (err) {
+      console.error('Error fetching user integrations:', err);
+      setError('Failed to load integrations');
+    }
+  }, [user?.id]);
+
+  // Fonction pour activer/désactiver une intégration
+  const toggleIntegration = async (integrationId: string, isActive: boolean) => {
+    if (!user?.id) return;
+
+    try {
+      const response = await supabase.rpc('update_integration_status', {
+        p_integration_id: integrationId,
+        p_user_id: user.id,
+        p_is_active: isActive
+      });
+      const { data, error } = response as SupabaseResponse<IntegrationFromDB>;
+
+      if (error) throw error;
+
+      // Mettre à jour l'état local
+      setIntegrations(prev => 
+        prev.map(integration => 
+          integration.id === integrationId 
+            ? { ...integration, is_active: isActive }
+            : integration
+        )
+      );
+      
+      return data;
+    } catch (err) {
+      console.error('Error updating integration status:', err);
+      throw err;
+    }
+  };
+
+  // Charger les données au montage du composant
   useEffect(() => {
-    const fetchUserIntegrations = async () => {
-      if (!user) {
-        setUserIntegrations([]);
-        setIsLoading(false);
-        return;
-      }
-
+    const loadData = async () => {
+      setIsLoading(true);
+      setError(null);
+      
       try {
-        setIsLoading(true);
-        const { data, error } = await supabase
-          .from('integrations')
-          .select('*')
-          .eq('user_id', user.id);
-
-        if (error) {
-          throw error;
-        }
-
-        setUserIntegrations(data || []);
+        await Promise.all([fetchServices(), fetchUserIntegrations()]);
       } catch (err) {
-        console.error('Error fetching user integrations:', err);
-        setError(err instanceof Error ? err : new Error('Failed to fetch integrations'));
+        console.error('Error loading data:', err);
+        setError('Failed to load data');
       } finally {
         setIsLoading(false);
       }
     };
 
-    fetchUserIntegrations();
-  }, [user]);
+    loadData();
+  }, [fetchServices, fetchUserIntegrations]);
 
-  // Calculate active integrations
-  const activeIntegrations = userIntegrations
-    .filter(integration => integration.is_active)
-    .map(integration => integration.service_id);
-
-  // Check if a specific service is connected
-  const isServiceConnected = (serviceId: string): boolean => {
-    return activeIntegrations.includes(serviceId);
+  const getIntegrationForService = (serviceId: string) => {
+    return integrations.find(integration => integration.service_id === serviceId);
   };
 
-  // Connect a new service
-  const connectService = async (serviceId: string): Promise<void> => {
-    if (!user) throw new Error('User not authenticated');
-    
-    // Find the service details
-    const service = services.find(s => s.id === serviceId);
-    if (!service) throw new Error('Service not found');
-    
-    // For OAuth services, redirect to the auth URL
-    if (service.auth_url) {
-      // You would need to implement OAuth flow here
-      // This is a placeholder for the OAuth flow
-      // In a real app, you'd generate proper state and redirect URLs
-      
-      const redirectUri = `${window.location.origin}/auth/callback`;
-      const state = crypto.randomUUID();
-      
-      // Save state in localStorage to verify the callback
-      localStorage.setItem('oauth_state', state);
-      localStorage.setItem('oauth_service', serviceId);
-      
-      // Construct OAuth URL
-      const authUrl = new URL(service.auth_url);
-      authUrl.searchParams.append('client_id', import.meta.env.VITE_OAUTH_CLIENT_ID || '');
-      authUrl.searchParams.append('redirect_uri', redirectUri);
-      authUrl.searchParams.append('scope', service.default_scopes.join(' '));
-      authUrl.searchParams.append('response_type', 'code');
-      authUrl.searchParams.append('state', state);
-      
-      // Redirect user to authorization page
-      window.location.href = authUrl.toString();
-    }
-    
-    // For non-OAuth services (like API key based ones)
-    // You would implement a different flow here
-  };
-
-  // Disconnect a service
-  const disconnectService = async (serviceId: string): Promise<boolean> => {
-    if (!user) throw new Error('User not authenticated');
-    
-    try {
-      // Find the integration to disconnect
-      const integration = userIntegrations.find(
-        i => i.service_id === serviceId && i.user_id === user.id
-      );
-      
-      if (!integration) return false;
-      
-      // Update the integration to mark it as inactive
-      const { error } = await supabase
-        .from('integrations')
-        .update({ is_active: false })
-        .eq('id', integration.id);
-        
-      if (error) throw error;
-      
-      // Update the local state
-      setUserIntegrations(prevIntegrations => 
-        prevIntegrations.map(i => 
-          i.id === integration.id ? { ...i, is_active: false } : i
-        )
-      );
-      
-      return true;
-    } catch (err) {
-      console.error('Error disconnecting service:', err);
-      setError(err instanceof Error ? err : new Error('Failed to disconnect service'));
-      return false;
-    }
+  const isServiceConnected = (serviceId: string) => {
+    const integration = getIntegrationForService(serviceId);
+    return integration?.is_active || false;
   };
 
   return {
     services,
-    userIntegrations,
-    activeIntegrations,
+    integrations,
     isLoading,
     error,
-    connectService,
-    disconnectService,
+    toggleIntegration,
+    getIntegrationForService,
     isServiceConnected,
+    refetch: () => {
+      fetchServices();
+      fetchUserIntegrations();
+    }
   };
 };
