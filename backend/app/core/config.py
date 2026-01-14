@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = Field("development", env="ENVIRONMENT")  # development, staging, production
     
     # CORS settings
-    BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173"]
+    BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"]
     FRONTEND_URL: str = Field("http://localhost:8080", env="FRONTEND_URL")
     
     # Cookie security settings (auto-detected based on environment)
@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     REASONING_ENGINE_APP_NAME: str = Field("", env="REASONING_ENGINE_APP_NAME")
     USE_VERTEX_AI: bool = Field(False, env="USE_VERTEX_AI")
     
+    # Google Cloud Storage settings (pour la Library)
+    GCS_BUCKET_NAME: str = Field("", env="GOOGLE_CLOUD_STAGING_BUCKET")
+    GCS_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
+    GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = Field(None, env="GOOGLE_APPLICATION_CREDENTIALS")
+    
     # Supabase settings
     SUPABASE_URL: str = Field("", env="SUPABASE_URL")
     SUPABASE_KEY: str = Field("", env="SUPABASE_KEY")
@@ -56,7 +61,7 @@ class Settings(BaseSettings):
     GOOGLE_CLOUD_PROJECT: Optional[str] = None
     GOOGLE_CLOUD_LOCATION: Optional[str] = None
     AGENT_NAME: Optional[str] = None
-    GOOGLE_CLOUD_STAGING_BUCKET: Optional[str] = None
+    # GOOGLE_CLOUD_STAGING_BUCKET déjà défini comme GCS_BUCKET_NAME ligne 42
     DATABASE_URL: Optional[str] = None
     
     class Config:
