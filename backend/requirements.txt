@@ -25,6 +25,7 @@ google-cloud-speech>=2.32.0
 google-cloud-trace>=1.16.1
 google-cloud-secret-manager>=2.23.3
 google-cloud-resource-manager>=1.14.2
+google-cloud-aiplatform[agent_engines,adk]==1.112.0
 
 # OpenTelemetry for tracing and monitoring
 opentelemetry-api>=1.33.0
