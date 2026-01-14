@@ -45,7 +45,6 @@ class FileService:
                 folder_info = await self.get_folder_by_id(folder_id, user_id)
                 # Formater le nom comme dans la fonction SQL create_folder
                 folder_name_formatted = folder_info['name'].lower().replace(' ', '_')
-                print(f"🔍 DEBUG upload_file: folder_id = {folder_id}, folder_name = {folder_info['name']}, formatted = {folder_name_formatted}")
             
             # Lire le contenu du fichier
             file_content = await file.read()
@@ -313,16 +312,12 @@ class FileService:
     async def get_user_stats(self, user_id: str) -> Dict[str, Any]:
         """Récupère les statistiques de fichiers d'un utilisateur"""
         try:
-            print(f"🔍 DEBUG get_user_stats: user_id = {user_id}")
-            
             result = self.supabase.rpc(
                 'get_user_file_stats',
                 {
                     'p_user_id': user_id
                 }
             ).execute()
-            
-            print(f"🔍 DEBUG get_user_stats: result.data = {result.data}")
             
             if result.data:
                 return result.data[0]
@@ -337,9 +332,6 @@ class FileService:
                 }
                 
         except Exception as e:
-            print(f"❌ ERREUR get_user_stats: {type(e).__name__}: {str(e)}")
-            import traceback
-            traceback.print_exc()
             raise HTTPException(
                 status_code=500,
                 detail=f"Erreur lors de la récupération des statistiques: {str(e)}"
@@ -471,11 +463,9 @@ class FileService:
             # Chercher un dossier nommé "Study" (case-insensitive)
             for folder in folders.get('folders', []):
                 if folder['name'].lower() == 'study':
-                    print(f"✅ Dossier Study existant trouvé : {folder['id']}")
                     return folder['id']
             
             # Si pas trouvé, créer le dossier Study
-            print(f"📁 Création du dossier Study pour l'utilisateur {user_id}")
             result = await self.create_folder(
                 user_id=user_id,
                 name="Study",
@@ -540,8 +530,6 @@ class FileService:
     ) -> Dict[str, Any]:
         """Récupère les dossiers d'un utilisateur"""
         try:
-            print(f"🔍 DEBUG get_user_folders: user_id = {user_id}, parent_folder_id = {parent_folder_id}")
-            
             # ✅ Utiliser la vraie fonction get_user_folders qui existe dans 20250104_add_folders_table.sql
             result = self.supabase.rpc(
                 'get_user_folders',
@@ -551,16 +539,11 @@ class FileService:
                 }
             ).execute()
             
-            print(f"🔍 DEBUG get_user_folders: result.data = {result.data}")
-            
             return {
                 "folders": result.data or [],
                 "total": len(result.data) if result.data else 0
             }
         except Exception as e:
-            print(f"❌ ERREUR get_user_folders: {type(e).__name__}: {str(e)}")
-            import traceback
-            traceback.print_exc()
             raise HTTPException(
                 status_code=500,
                 detail=f"Erreur lors de la récupération des dossiers: {str(e)}"
