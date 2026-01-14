@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from './use-toast';
-import supabase from '../../supabaseClient';
+
+// useSignUp: Hook for handling user registration and Google sign up
+// All comments are in English and code is cleaned up for readability
 
 interface SignUpData {
   email: string;
@@ -18,55 +20,39 @@ export const useSignUp = () => {
   const signUp = async ({ email, password, firstName, lastName }: SignUpData) => {
     try {
       setIsLoading(true);
-      
-      // 1. Créer le compte avec Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: email.trim().toLowerCase(),
-        password
+      const response = await fetch('/api/v1/auth/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          first_name: firstName,
+          last_name: lastName
+        }),
+        credentials: 'include',
       });
-
-      if (authError) throw authError;
-
-      if (authData.user) {
-        // 2. Insérer les données utilisateur via RPC
-        const { data, error: dbError } = await supabase
-          .rpc('upsert_user', {
-            p_id: authData.user.id,
-            p_email: email.trim().toLowerCase(),
-            p_first_name: firstName,
-            p_last_name: lastName,
-            p_phone_number: null,
-            p_display_name: null,
-            p_avatar_url: null,
-            p_preferences: {}
-          });
-
-        if (dbError) throw dbError;
-      }
-
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Signup failed');
       toast({
-        title: "Compte créé avec succès",
-        description: "Veuillez vérifier votre email pour confirmer votre compte.",
+        title: "Account created successfully",
+        description: "Please check your email to confirm your account.",
       });
-
       navigate('/login');
-
-      return { data: authData, error: null };
+      return { data, error: null };
     } catch (error) {
       console.error('SignUp error:', error);
-      
       const errorMessage = error instanceof Error 
         ? error.message.includes('email already registered')
-          ? "Cette adresse email est déjà utilisée"
+          ? "This email address is already in use"
           : error.message
-        : "Une erreur s'est produite lors de l'inscription";
-
+        : "An error occurred during registration";
       toast({
-        title: "Erreur d'inscription",
+        title: "Sign Up Error",
         description: errorMessage,
         variant: "destructive",
       });
-
       return { data: null, error };
     } finally {
       setIsLoading(false);
@@ -76,29 +62,21 @@ export const useSignUp = () => {
   const signUpWithGoogle = async () => {
     try {
       setIsLoading(true);
-      
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'consent',
-          }
-        }
+      const response = await fetch('/api/v1/auth/google', {
+        method: 'POST',
+        credentials: 'include',
       });
-
-      if (error) throw error;
-
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Google signup failed');
+      // Redirection is handled by the backend
       return { data, error: null };
     } catch (error) {
       console.error('Google signup error:', error);
-      
       toast({
-        title: "Erreur d'inscription",
-        description: "L'inscription avec Google a échoué. Veuillez réessayer.",
+        title: "Sign Up Error",
+        description: "Google sign up failed. Please try again.",
         variant: "destructive",
       });
-
       return { data: null, error };
     } finally {
       setIsLoading(false);
