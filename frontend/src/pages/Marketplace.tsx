@@ -27,6 +27,7 @@ import { config } from "@/lib/config";
 const CLIENT_IDS: Record<string, string> = {
   gmail: config.oauth.googleClientId,
   google_calendar: config.oauth.googleClientId,
+  google_health: config.oauth.googleClientId,
   google_drive: config.oauth.googleClientId,
   spotify: config.oauth.spotifyClientId,
   outlook: config.oauth.microsoftClientId,
@@ -39,12 +40,36 @@ const isOAuthConfigured = (serviceId: string): boolean => {
   return !!(clientId && clientId !== '');
 };
 
-// Map des icônes par service
+// Map des logos par service
+const serviceLogos: Record<string, string> = {
+  "gmail": "/gmail.png",
+  "google-calendar": "/calendar.png",
+  "google_calendar": "/calendar.png",
+  "google-drive": "/drive.png",
+  "google_drive": "/drive.png",
+  "google_health": "/go_health.png",
+  "spotify": "/spotify.png",
+  "microsoft_outlook": "/outlook.png",
+  "onedrive": "/one_drive.png",
+  "one_drive": "/one_drive.png",
+  "notion": "/notion.png",
+  "slack": "/slack.png",
+  "todoist": "/todoist.png",
+  "youtube": "/youtube_logo.png",
+  "dropbox": "/dropbox.jpg",
+  "microsoft-365": "/m365.png",
+  "m365": "/m365.png",
+  "google-health": "/go_health.png",
+};
+
+// Map des icônes par service (fallback si pas de logo)
 const serviceIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   "gmail": Mail,
   "google-calendar": Calendar,
+  "google_calendar": Calendar,
   "google-photos": ImageIcon,
   "google-drive": FileText,
+  "google_drive": FileText,
   "spotify": Music,
   "google-maps": MapPin,
 };
@@ -96,6 +121,7 @@ export default function Marketplace() {
           gmail: 'VITE_GOOGLE_CLIENT_ID',
           google_calendar: 'VITE_GOOGLE_CLIENT_ID',
           google_drive: 'VITE_GOOGLE_CLIENT_ID',
+          google_health: 'VITE_GOOGLE_CLIENT_ID',
           spotify: 'VITE_SPOTIFY_CLIENT_ID',
           outlook: 'VITE_MICROSOFT_CLIENT_ID',
           notion: 'VITE_NOTION_CLIENT_ID',
@@ -170,7 +196,7 @@ export default function Marketplace() {
     }
   };
 
-  // Filtrer les services selon la recherche, la catégorie et le statut de connexion
+  // Filter services based on search, category and connection status
   const filteredServices = services.filter(service => {
     const matchesSearch = service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          service.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -193,10 +219,10 @@ export default function Marketplace() {
     return acc;
   }, {} as Record<string, typeof services>);
 
-  // Obtenir les catégories uniques
+  // Get unique categories
   const categories = [...new Set(services.map(s => s.category))];
 
-  // Compter les services connectés et inactifs
+  // Count connected and inactive services
   const connectedServicesCount = services.filter(s => s.integration_status === 'active').length;
   const inactiveServicesCount = services.filter(s => s.integration_status === 'inactive').length;
   const totalConnectedCount = connectedServicesCount + inactiveServicesCount;
@@ -217,7 +243,7 @@ export default function Marketplace() {
           <div>
             <h1 className="text-3xl font-bold mb-2">Service Marketplace</h1>
             <p className="text-muted-foreground text-lg">
-              Découvrez et connectez de nouveaux services pour enrichir les capacités de votre assistant IA.
+              Discover and connect new services to enhance your AI assistant's capabilities.
             </p>
           </div>
 
@@ -226,7 +252,7 @@ export default function Marketplace() {
             <div className="relative flex-1 min-w-[250px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
-                placeholder="Rechercher un service..."
+                placeholder="Search for a service..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10"
@@ -240,7 +266,7 @@ export default function Marketplace() {
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="px-3 py-2 border rounded-md bg-background text-foreground"
               >
-                <option value="all">Toutes les catégories</option>
+                <option value="all">All categories</option>
                 {categories.map(category => (
                   <option key={category} value={category}>
                     {category.charAt(0).toUpperCase() + category.slice(1)}
@@ -256,9 +282,9 @@ export default function Marketplace() {
                 onChange={(e) => setConnectedFilter(e.target.value)}
                 className="px-3 py-2 border rounded-md bg-background text-foreground"
               >
-                <option value="all">Tous les statuts</option>
-                <option value="connected">Connectés</option>
-                <option value="not-connected">Non connectés</option>
+                <option value="all">All statuses</option>
+                <option value="connected">Connected</option>
+                <option value="not-connected">Not connected</option>
               </select>
             </div>
           </div>
@@ -278,7 +304,7 @@ export default function Marketplace() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{connectedServicesCount}</p>
-                    <p className="text-sm text-muted-foreground">Services actifs</p>
+                    <p className="text-sm text-muted-foreground">Active services</p>
                   </div>
                 </div>
               </CardContent>
@@ -292,7 +318,7 @@ export default function Marketplace() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{inactiveServicesCount}</p>
-                    <p className="text-sm text-muted-foreground">Services inactifs</p>
+                    <p className="text-sm text-muted-foreground">Inactive services</p>
                   </div>
                 </div>
               </CardContent>
@@ -306,7 +332,7 @@ export default function Marketplace() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{services.length}</p>
-                    <p className="text-sm text-muted-foreground">Services disponibles</p>
+                    <p className="text-sm text-muted-foreground">Available services</p>
                   </div>
                 </div>
               </CardContent>
@@ -324,6 +350,7 @@ export default function Marketplace() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {categoryServices.map((service) => {
                   const IconComponent = serviceIcons[service.id] || Shield;
+                  const logoUrl = serviceLogos[service.id];
                   const isActive = service.integration_status === 'active';
                   const isInactive = service.integration_status === 'inactive';
                   const isConnected = isActive || isInactive;
@@ -336,9 +363,19 @@ export default function Marketplace() {
                       <CardHeader className="pb-4">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3">
-                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${isInactive ? 'bg-gradient-to-br from-gray-100 to-gray-200' : 'bg-gradient-to-br from-primary/10 to-accent/10'}`}>
-                              <IconComponent className={`w-6 h-6 ${isInactive ? 'text-gray-500' : 'text-primary'}`} />
-                            </div>
+                            {logoUrl ? (
+                              <div className={`w-12 h-12 rounded-lg overflow-hidden bg-white flex items-center justify-center shadow-sm ${isInactive ? 'opacity-50' : ''}`}>
+                                <img 
+                                  src={logoUrl} 
+                                  alt={service.name}
+                                  className="w-10 h-10 object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${isInactive ? 'bg-gradient-to-br from-gray-100 to-gray-200' : 'bg-gradient-to-br from-primary/10 to-accent/10'}`}>
+                                <IconComponent className={`w-6 h-6 ${isInactive ? 'text-gray-500' : 'text-primary'}`} />
+                              </div>
+                            )}
                             <div>
                               <CardTitle className="text-lg flex items-center gap-2">
                                 {service.name}
@@ -364,7 +401,7 @@ export default function Marketplace() {
                         
                         <div className="space-y-4">
                           <div>
-                            <p className="text-sm font-medium text-muted-foreground mb-2">Permissions par défaut:</p>
+                            <p className="text-sm font-medium text-muted-foreground mb-2">Default permissions:</p>
                             <ul className="text-xs text-muted-foreground space-y-1">
                               {service.default_scopes.slice(0, 3).map((scope, index) => (
                                 <li key={index} className="flex items-center gap-2">
@@ -374,14 +411,14 @@ export default function Marketplace() {
                               ))}
                               {service.default_scopes.length > 3 && (
                                 <li className="text-xs text-muted-foreground">
-                                  +{service.default_scopes.length - 3} autres permissions
+                                  +{service.default_scopes.length - 3} more permissions
                                 </li>
                               )}
                             </ul>
                           </div>
 
                           {!isConnected ? (
-                            // Service non connecté - Bouton de connexion
+                            // Not connected service - Connection button
                             <div className="space-y-2">
                               <Button
                                 onClick={() => handleConnectService(service.id, service.auth_url, service.default_scopes)}
@@ -390,16 +427,16 @@ export default function Marketplace() {
                                 disabled={!isOAuthConfigured(service.id)}
                               >
                                 <ExternalLink className="w-4 h-4 mr-2" />
-                                Connecter
+                                Connect
                               </Button>
                               {!isOAuthConfigured(service.id) && (
                                 <p className="text-xs text-muted-foreground text-center">
-                                  ⚠️ Configuration OAuth requise
+                                  ⚠️ OAuth configuration required
                                 </p>
                               )}
                             </div>
                           ) : isActive ? (
-                            // Service actif - Afficher le bouton Paramètres
+                            // Active service - Show Settings button
                             <div className="flex gap-2">
                               <Link to="/integrations" className="w-full">
                                 <Button
@@ -407,19 +444,19 @@ export default function Marketplace() {
                                   className="w-full"
                                 >
                                   <CheckCircle className="w-4 h-4 mr-2" />
-                                  Déjà connecté
+                                  Already connected
                                 </Button>
                               </Link>
                             </div>
                           ) : (
-                            // Service inactif - Afficher le bouton Réactiver
+                            // Inactive service - Show Reactivate button
                             <Link to="/integrations" className="w-full">
                               <Button
                                 variant="secondary"
                                 className="w-full"
                               >
                                 <AlertCircle className="w-4 h-4 mr-2" />
-                                Inactif
+                                Inactive
                               </Button>
                             </Link>
                           )}
@@ -437,9 +474,9 @@ export default function Marketplace() {
             <Card className="p-8 text-center">
               <CardContent>
                 <Search className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-semibold mb-2">Aucun service trouvé</h3>
+                <h3 className="text-lg font-semibold mb-2">No services found</h3>
                 <p className="text-muted-foreground">
-                  Essayez de modifier vos critères de recherche ou parcourez toutes les catégories.
+                  Try changing your search criteria or browse all categories.
                 </p>
               </CardContent>
             </Card>
@@ -449,14 +486,14 @@ export default function Marketplace() {
           {totalConnectedCount > 0 && (
             <div className="bg-primary/5 rounded-lg p-6 mb-8 flex flex-col sm:flex-row justify-between items-center gap-4">
               <div>
-                <h3 className="font-semibold text-lg">Vous avez {totalConnectedCount} service{totalConnectedCount > 1 ? 's' : ''} connecté{totalConnectedCount > 1 ? 's' : ''}</h3>
+                <h3 className="font-semibold text-lg">You have {totalConnectedCount} connected service{totalConnectedCount > 1 ? 's' : ''}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Gérez vos connexions existantes, activez ou désactivez des services selon vos besoins.
+                  Manage your existing connections, activate or deactivate services as needed.
                 </p>
               </div>
               <Link to="/integrations">
                 <Button variant="default">
-                  Gérer mes intégrations
+                  Manage my integrations
                 </Button>
               </Link>
             </div>
@@ -468,11 +505,11 @@ export default function Marketplace() {
               <div className="flex items-start gap-4">
                 <Shield className="w-6 h-6 text-primary mt-1" />
                 <div>
-                  <h3 className="font-semibold mb-2">Sécurité & Confidentialité</h3>
+                  <h3 className="font-semibold mb-2">Security & Privacy</h3>
                   <p className="text-sm text-muted-foreground">
-                    Toutes les connexions utilisent OAuth 2.0 pour une authentification sécurisée. 
-                    Aura ne stocke jamais vos mots de passe et ne peut accéder qu'aux permissions 
-                    spécifiques que vous accordez. Vous pouvez révoquer l'accès à tout moment.
+                    All connections use OAuth 2.0 for secure authentication. 
+                    Aura never stores your passwords and can only access the specific permissions 
+                    you grant. You can revoke access at any time.
                   </p>
                 </div>
               </div>
