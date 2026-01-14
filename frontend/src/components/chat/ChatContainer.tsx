@@ -4,9 +4,10 @@ import { MicrophoneButton } from "./MicrophoneButton";
 import { VoiceOverlay } from "./VoiceOverlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, VolumeX, Volume2, RefreshCw, Paperclip, Mic, MicOff } from "lucide-react";
+import { Send, VolumeX, Volume2, RefreshCw, Paperclip, Mic, MicOff, X, FileImage } from "lucide-react";
 import { useChatSocket } from "@/hooks/useChatSocket";
 import { useAudioStream } from "@/hooks/useAudioStream";
+import { useFileUpload } from "@/hooks/useFileUpload";
 import { useSession } from "@/hooks/useSession";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -21,6 +22,7 @@ export function ChatContainer() {
   const { 
     messages, 
     sendTextMessage, 
+    sendFileMessage,
     sendData, 
     isConnected, 
     isAudioEnabled, 
@@ -29,13 +31,13 @@ export function ChatContainer() {
   } = useChatSocket(user.id);
 
   const { isRecording, startRecording, stopRecording } = useAudioStream(sendData);
+  const { selectedFile, isProcessing, handleFileSelect, clearFile } = useFileUpload();
   
   // État pour contrôler l'affichage de l'overlay vocal
   const [showVoiceOverlay, setShowVoiceOverlay] = useState(false);
 
   const [inputText, setInputText] = useState("");
   const [micPermissionGranted, setMicPermissionGranted] = useState<boolean | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,24 +87,33 @@ export function ChatContainer() {
   }, [isRecording]);
 
   const handleSendMessage = () => {
-    if (!inputText.trim()) return;
+    // Check if we have text or file to send
+    if (!inputText.trim() && !selectedFile) return;
     
-    sendTextMessage(inputText);
+    if (selectedFile) {
+      // Send file with optional text
+      sendFileMessage({
+        mimeType: selectedFile.mimeType,
+        base64Data: selectedFile.base64Data,
+        fileName: selectedFile.file.name,
+      }, inputText.trim() || undefined);
+    } else {
+      // Send text only
+      sendTextMessage(inputText);
+    }
+     
     setInputText("");
-    setSelectedFile(null);
+    clearFile();
   };
 
-  // Handle file selection
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle file input change
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setSelectedFile(file);
-      toast({
-        title: "File selected",
-        description: `${file.name} ready to send`,
-        duration: 2000,
-      });
+      handleFileSelect(file);
     }
+    // Clear the file input value to allow selecting the same file again
+    e.target.value = '';
   };
 
   // Handle file attachment button click
@@ -239,7 +250,7 @@ export function ChatContainer() {
             <input
               ref={fileInputRef}
               type="file"
-              onChange={handleFileSelect}
+              onChange={handleFileInputChange}
               className="hidden"
               accept="image/*,.pdf,.doc,.docx,.txt"
             />
@@ -256,13 +267,39 @@ export function ChatContainer() {
               <Paperclip className="w-4 h-4" />
             </Button>
             
-            {/* Text Input */}
+            {/* File preview (if file selected) */}
+            {selectedFile && (
+              <div className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-full">
+                {selectedFile.preview ? (
+                  <img 
+                    src={selectedFile.preview} 
+                    alt={selectedFile.file.name}
+                    className="w-6 h-6 rounded object-cover"
+                  />
+                ) : (
+                  <FileImage className="w-4 h-4 text-gray-500" />
+                )}
+                <span className="text-sm text-gray-600 dark:text-gray-300 max-w-32 truncate">
+                  {selectedFile.file.name}
+                </span>
+                <Button
+                  onClick={clearFile}
+                  variant="ghost"
+                  size="sm"
+                  className="w-4 h-4 p-0 text-gray-400 hover:text-gray-600"
+                  title="Remove file"
+                >
+                  <X className="w-3 h-3" />
+                </Button>
+              </div>
+            )}
+            
             <Input
               ref={inputRef}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder={selectedFile ? `File: ${selectedFile.name} - Type message...` : "Ask anything"}
+              placeholder={selectedFile ? `File: ${selectedFile.file.name} - Type message...` : "Ask anything"}
               className="flex-1 border-0 bg-transparent focus:ring-0 focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
               disabled={!isConnected || isRecording || !user.id}
             />
@@ -302,11 +339,11 @@ export function ChatContainer() {
               </svg>
             </Button>
             
-            {/* Send button (auto-send on Enter, so make it subtle) */}
-            {inputText.trim() && (
+            {/* Show send button when we have text OR file */}
+            {(inputText.trim() || selectedFile) && (
               <Button
                 onClick={handleSendMessage}
-                disabled={!inputText.trim() || !isConnected || isRecording}
+                disabled={(!inputText.trim() && !selectedFile) || !isConnected || isRecording}
                 variant="ghost"
                 size="sm"
                 className="rounded-full w-8 h-8 p-0 text-blue-500 hover:text-blue-600 transition-all"
