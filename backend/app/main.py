@@ -164,7 +164,6 @@ async def healthcheck(db: AsyncSession = Depends(get_db_session)):
         return health_status
         
     except Exception as e:
-        logger.error(f"Health check failed: {e}")
         return {
             "status": "unhealthy",
             "error": str(e)
