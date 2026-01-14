@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { User, Sparkles } from "lucide-react";
+import { MarkdownMessage } from "./MarkdownMessage";
 
 /**
  * Props for the ChatMessage component
@@ -58,12 +59,7 @@ export function ChatMessage({ sender, text }: ChatMessageProps) {
           ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-tr-md" 
           : "bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-tl-md"
       )}>
-        <p className={cn(
-          "text-sm leading-relaxed whitespace-pre-wrap break-words",
-          isUser ? "text-white" : "text-gray-900 dark:text-gray-100"
-        )}>
-          {text}
-        </p>
+        <MarkdownMessage content={text} isUser={isUser} />
       </div>
     </div>
   );
