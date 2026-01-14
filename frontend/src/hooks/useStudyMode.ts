@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { config } from '@/lib/config';
 
 /**
  * Interface for a file in Study mode
@@ -121,7 +122,7 @@ export const useStudyMode = (): UseStudyModeReturn => {
   const [currentFolderInfo, setCurrentFolderInfo] = useState<StudyFolder | null>(null);
   const [studyFolderId, setStudyFolderId] = useState<string | null>(null);
 
-  const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
+  const API_BASE = config.apiUrl;
 
   const getAuthHeaders = useCallback(() => {
     return {

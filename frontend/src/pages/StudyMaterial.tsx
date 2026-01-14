@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
+import { config } from "@/lib/config";
 import {
   MessageSquare,
   CreditCard,
@@ -130,7 +131,7 @@ const StudyMaterialContent = () => {
           // Extract just the base URL without any existing query parameters
           const gcsUrl = file.gcs_url;
           // Pass the URL directly without additional encoding since it's already signed and encoded
-          const proxyUrl = `${import.meta.env.VITE_API_URL}/proxy/pdf?url=${gcsUrl}`;
+          const proxyUrl = `${config.apiUrl}/proxy/pdf?url=${gcsUrl}`;
           setPdfUrl(proxyUrl);
         } else {
           toast({
