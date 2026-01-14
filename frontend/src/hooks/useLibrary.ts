@@ -1,6 +1,11 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { createClient } from '@supabase/supabase-js';
 
+/**
+ * Interface for a file in the user's library
+ * Represents a file stored in Google Cloud Storage with metadata in Supabase
+ */
 export interface LibraryFile {
   id: string;
   user_id: string;
@@ -20,6 +25,18 @@ export interface LibraryFile {
   folder_id?: string;
 }
 
+/**
+ * Simplified interface for file mentions in chat
+ * Contains only essential fields needed for @doc mentions
+ */
+export interface SimpleLibraryFile {
+  original_name: string;
+  gcs_path: string;
+}
+
+/**
+ * Interface for a folder in the user's library
+ */
 export interface LibraryFolder {
   id: string;
   user_id: string;
@@ -35,6 +52,9 @@ export interface LibraryFolder {
   subfolder_count?: number;
 }
 
+/**
+ * Interface for library statistics
+ */
 export interface LibraryStats {
   user_id: string;
   total_files: number;
@@ -43,6 +63,9 @@ export interface LibraryStats {
   documents_count: number;
 }
 
+/**
+ * Return type for the useLibrary hook
+ */
 interface UseLibraryReturn {
   files: LibraryFile[];
   folders: LibraryFolder[];
@@ -51,27 +74,43 @@ interface UseLibraryReturn {
   error: string | null;
   uploadProgress: number;
   currentFolder: string | null;
-  currentFolderInfo: LibraryFolder | null; // ✅ AJOUT
+  currentFolderInfo: LibraryFolder | null;
   
-  // File actions
   uploadFile: (file: File, tags?: string[], folderId?: string) => Promise<boolean>;
   deleteFile: (fileId: string) => Promise<boolean>;
   updateFileTags: (fileId: string, tags: string[]) => Promise<boolean>;
   moveFileToFolder: (fileId: string, folderId: string | null) => Promise<boolean>;
   refreshFiles: (fileType?: string, folderId?: string) => Promise<void>;
+  getAllUserFiles: () => Promise<SimpleLibraryFile[]>;
   
-  // Folder actions
   createFolder: (name: string, description?: string, parentFolderId?: string) => Promise<boolean>;
   deleteFolder: (folderId: string) => Promise<boolean>;
   renameFolder: (folderId: string, newName: string) => Promise<boolean>;
   refreshFolders: (parentFolderId?: string) => Promise<void>;
   navigateToFolder: (folderId: string | null) => void;
-  getFolderById: (folderId: string) => Promise<LibraryFolder | null>; // ✅ AJOUT
+  getFolderById: (folderId: string) => Promise<LibraryFolder | null>;
   
-  // Stats
   getStats: () => Promise<void>;
 }
 
+/**
+ * Custom hook for managing user's file library
+ * Handles file uploads, folder management, and interaction with GCS and Supabase
+ * 
+ * Features:
+ * - File upload to GCS with metadata storage in Supabase
+ * - Folder hierarchy management
+ * - File tagging and search
+ * - Statistics tracking
+ * - RPC function for fast file retrieval (used in @doc mentions)
+ * 
+ * @returns Object containing library state and management functions
+ * 
+ * @example
+ * const { files, uploadFile, getAllUserFiles } = useLibrary()
+ * await uploadFile(file, ['important'], folderId)
+ * const allFiles = await getAllUserFiles()
+ */
 export const useLibrary = (): UseLibraryReturn => {
   const { user } = useAuth();
   const [files, setFiles] = useState<LibraryFile[]>([]);
@@ -81,18 +120,25 @@ export const useLibrary = (): UseLibraryReturn => {
   const [error, setError] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentFolder, setCurrentFolder] = useState<string | null>(null);
-  const [currentFolderInfo, setCurrentFolderInfo] = useState<LibraryFolder | null>(null); // ✅ AJOUT
+  const [currentFolderInfo, setCurrentFolderInfo] = useState<LibraryFolder | null>(null);
 
   const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
-  // Helper pour les headers avec auth (utilisation des cookies)
+  const supabase = createClient(
+    import.meta.env.VITE_SUPABASE_URL,
+    import.meta.env.VITE_SUPABASE_ANON_KEY
+  );
+
   const getAuthHeaders = useCallback(() => {
     return {
       'Content-Type': 'application/json',
     };
   }, []);
 
-  // Récupérer les statistiques
+  /**
+   * Fetch library statistics for the current user
+   * Updates stats state with total files, size, and file type counts
+   */
   const getStats = useCallback(async (): Promise<void> => {
     if (!user) return;
 
@@ -108,12 +154,56 @@ export const useLibrary = (): UseLibraryReturn => {
         setStats(result);
       }
     } catch (err) {
-      // Les stats ne sont pas critiques, on ne bloque pas l'interface
       console.warn('Erreur lors de la récupération des stats:', err);
     }
   }, [user, API_BASE, getAuthHeaders]);
 
-  // Récupérer les fichiers avec filtres optionnels
+  /**
+   * Fetch all user files via Supabase RPC function
+   * Used for @doc mentions to get all files across all folders
+   * This is faster than querying through the REST API with folder filters
+   * 
+   * @returns Array of simplified file objects with only name and gcs_path
+   * 
+   * @example
+   * const files = await getAllUserFiles()
+   * console.log(files) // [{ original_name: "doc.pdf", gcs_path: "gs://..." }]
+   */
+  const getAllUserFiles = useCallback(async (): Promise<SimpleLibraryFile[]> => {
+    if (!user) {
+      console.warn('getAllUserFiles: Utilisateur non connecté');
+      return [];
+    }
+
+    try {
+      console.log('🔄 getAllUserFiles: Appel RPC pour user_id:', user.id);
+      
+      const { data, error } = await supabase.rpc('get_all_user_files', {
+        p_user_id: user.id
+      });
+
+      if (error) {
+        console.error('❌ getAllUserFiles: Erreur RPC:', error);
+        throw error;
+      }
+
+      console.log('✅ getAllUserFiles: Fichiers récupérés:', data?.length || 0);
+      
+      return data || [];
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Erreur inconnue';
+      console.error('❌ getAllUserFiles: Erreur:', errorMessage);
+      setError(errorMessage);
+      return [];
+    }
+  }, [user, supabase]);
+
+  /**
+   * Fetch files with optional filters
+   * 
+   * @param fileType - Optional file type filter (image, pdf, etc.)
+   * @param folderId - Optional folder ID filter, or 'root' for root files
+   */
   const refreshFiles = useCallback(async (fileType?: string, folderId?: string): Promise<void> => {
     if (!user) {
       setError('Vous devez être connecté');
@@ -133,15 +223,11 @@ export const useLibrary = (): UseLibraryReturn => {
         params.append('file_type', fileType);
       }
 
-      // ✅ AMÉLIORATION : Gérer proprement root vs subfolder
       if (folderId !== undefined) {
-        // Si folderId est explicitement passé, l'utiliser
         params.append('folder_id', folderId === 'root' ? 'root' : folderId);
       } else if (currentFolder) {
-        // Sinon utiliser currentFolder
         params.append('folder_id', currentFolder);
       } else {
-        // Par défaut : root
         params.append('folder_id', 'root');
       }
 
@@ -167,7 +253,14 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders, currentFolder]);
 
-  // Upload d'un fichier
+  /**
+   * Upload a file to Google Cloud Storage
+   * 
+   * @param file - File object to upload
+   * @param tags - Optional array of tags for organization
+   * @param folderId - Optional folder ID where to place the file
+   * @returns True if upload successful, false otherwise
+   */
   const uploadFile = useCallback(async (file: File, tags: string[] = [], folderId?: string): Promise<boolean> => {
     if (!user) {
       setError('Vous devez être connecté pour uploader des fichiers');
@@ -182,7 +275,6 @@ export const useLibrary = (): UseLibraryReturn => {
       const formData = new FormData();
       formData.append('file', file);
 
-      // Construire l'URL avec les query params
       const params = new URLSearchParams();
       if (tags.length > 0) {
         params.append('tags', tags.join(','));
@@ -206,7 +298,6 @@ export const useLibrary = (): UseLibraryReturn => {
 
       setUploadProgress(100);
 
-      // Rafraîchir la liste des fichiers et stats
       await refreshFiles();
       await getStats();
 
@@ -221,7 +312,13 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, currentFolder, refreshFiles, getStats]);
 
-  // Supprimer un fichier
+  /**
+   * Delete a file from the library
+   * Removes file from both GCS and Supabase
+   * 
+   * @param fileId - Unique identifier of the file to delete
+   * @returns True if deletion successful, false otherwise
+   */
   const deleteFile = useCallback(async (fileId: string): Promise<boolean> => {
     if (!user) {
       setError('Vous devez être connecté');
@@ -243,7 +340,6 @@ export const useLibrary = (): UseLibraryReturn => {
         throw new Error(errorData.detail || 'Erreur lors de la suppression');
       }
 
-      // Retirer le fichier de la liste locale
       setFiles(prev => prev.filter(f => f.id !== fileId));
       await getStats();
 
@@ -257,7 +353,13 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders, getStats]);
 
-  // Mettre à jour les tags d'un fichier (CORRECTION: PUT au lieu de PATCH)
+  /**
+   * Update tags for a file
+   * 
+   * @param fileId - Unique identifier of the file
+   * @param tags - New array of tags to assign
+   * @returns True if update successful, false otherwise
+   */
   const updateFileTags = useCallback(async (fileId: string, tags: string[]): Promise<boolean> => {
     if (!user) {
       setError('Vous devez être connecté');
@@ -269,7 +371,7 @@ export const useLibrary = (): UseLibraryReturn => {
       setError(null);
 
       const response = await fetch(`${API_BASE}/files/${fileId}/tags`, {
-        method: 'PUT', // CORRECTION: PUT au lieu de PATCH
+        method: 'PUT',
         credentials: 'include',
         headers: {
           ...getAuthHeaders(),
@@ -285,7 +387,6 @@ export const useLibrary = (): UseLibraryReturn => {
 
       const result = await response.json();
       
-      // Mettre à jour le fichier dans la liste locale
       setFiles(prev => prev.map(f => 
         f.id === fileId 
           ? { ...f, tags: result.tags, updated_at: result.updated_at }
@@ -302,7 +403,13 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders]);
 
-  // Déplacer un fichier vers un dossier
+  /**
+   * Move a file to a different folder
+   * 
+   * @param fileId - Unique identifier of the file to move
+   * @param folderId - Target folder ID, or null to move to root
+   * @returns True if move successful, false otherwise
+   */
   const moveFileToFolder = useCallback(async (fileId: string, folderId: string | null): Promise<boolean> => {
     if (!user) {
       setError('Vous devez être connecté');
@@ -329,7 +436,6 @@ export const useLibrary = (): UseLibraryReturn => {
         throw new Error(errorData.detail || 'Erreur lors du déplacement');
       }
 
-      // Rafraîchir la liste
       await refreshFiles();
 
       return true;
@@ -342,11 +448,11 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders, refreshFiles]);
 
-  // ========================================
-  // GESTION DES DOSSIERS
-  // ========================================
-
-  // Récupérer les dossiers
+  /**
+   * Fetch folders with optional parent filter
+   * 
+   * @param parentFolderId - Optional parent folder ID to filter by
+   */
   const refreshFolders = useCallback(async (parentFolderId?: string): Promise<void> => {
     if (!user) return;
 
@@ -371,7 +477,14 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders]);
 
-  // Créer un dossier
+  /**
+   * Create a new folder in the library
+   * 
+   * @param name - Name of the new folder
+   * @param description - Optional description
+   * @param parentFolderId - Optional parent folder for nested structure
+   * @returns True if creation successful, false otherwise
+   */
   const createFolder = useCallback(async (
     name: string, 
     description?: string, 
@@ -407,7 +520,6 @@ export const useLibrary = (): UseLibraryReturn => {
         throw new Error(errorData.detail || 'Erreur lors de la création du dossier');
       }
 
-      // Rafraîchir la liste des dossiers
       await refreshFolders(parentFolderId || currentFolder || undefined);
 
       return true;
@@ -420,7 +532,13 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, currentFolder, getAuthHeaders, refreshFolders]);
 
-  // Supprimer un dossier
+  /**
+   * Delete a folder
+   * Files inside will be moved to root
+   * 
+   * @param folderId - Unique identifier of the folder to delete
+   * @returns True if deletion successful, false otherwise
+   */
   const deleteFolder = useCallback(async (folderId: string): Promise<boolean> => {
     if (!user) {
       setError('Vous devez être connecté');
@@ -442,10 +560,7 @@ export const useLibrary = (): UseLibraryReturn => {
         throw new Error(errorData.detail || 'Erreur lors de la suppression');
       }
 
-      // Retirer le dossier de la liste locale
       setFolders(prev => prev.filter(f => f.id !== folderId));
-      
-      // Rafraîchir les fichiers car ils ont été déplacés
       await refreshFiles();
 
       return true;
@@ -458,7 +573,13 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders, refreshFiles]);
 
-  // Renommer un dossier
+  /**
+   * Rename a folder
+   * 
+   * @param folderId - Unique identifier of the folder
+   * @param newName - New name for the folder
+   * @returns True if rename successful, false otherwise
+   */
   const renameFolder = useCallback(async (folderId: string, newName: string): Promise<boolean> => {
     if (!user) {
       setError('Vous devez être connecté');
@@ -484,7 +605,6 @@ export const useLibrary = (): UseLibraryReturn => {
 
       const result = await response.json();
       
-      // Mettre à jour le dossier dans la liste locale
       setFolders(prev => prev.map(f => 
         f.id === folderId 
           ? { ...f, name: result.folder.name, updated_at: result.folder.updated_at }
@@ -501,7 +621,12 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders]);
 
-  // Récupérer les infos d'un dossier spécifique
+  /**
+   * Get folder details by ID
+   * 
+   * @param folderId - Unique identifier of the folder
+   * @returns Folder object or null if not found
+   */
   const getFolderById = useCallback(async (folderId: string): Promise<LibraryFolder | null> => {
     if (!user) return null;
 
@@ -514,7 +639,6 @@ export const useLibrary = (): UseLibraryReturn => {
 
       if (response.ok) {
         const result = await response.json();
-        // ✅ Le backend retourne directement les données du dossier
         return result || null;
       } else {
         return null;
@@ -525,7 +649,12 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [user, API_BASE, getAuthHeaders]);
 
-  // Naviguer vers un dossier
+  /**
+   * Navigate to a specific folder
+   * Updates current folder state and refreshes files/folders
+   * 
+   * @param folderId - Target folder ID, or null for root
+   */
   const navigateToFolder = useCallback(async (folderId: string | null) => {
     setCurrentFolder(folderId);
     refreshFiles(undefined, folderId || 'root');
@@ -539,7 +668,6 @@ export const useLibrary = (): UseLibraryReturn => {
     }
   }, [refreshFiles, refreshFolders, getFolderById]);
 
-  // Charger les données au montage du composant
   useEffect(() => {
     if (user) {
       refreshFiles();
@@ -556,18 +684,19 @@ export const useLibrary = (): UseLibraryReturn => {
     error,
     uploadProgress,
     currentFolder,
-    currentFolderInfo, // ✅ AJOUT
+    currentFolderInfo,
     uploadFile,
     deleteFile,
     updateFileTags,
     moveFileToFolder,
     refreshFiles,
+    getAllUserFiles,
     createFolder,
     deleteFolder,
     renameFolder,
     refreshFolders,
     navigateToFolder,
-    getFolderById, // ✅ AJOUT
+    getFolderById,
     getStats,
   };
 };
