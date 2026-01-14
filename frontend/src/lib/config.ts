@@ -144,16 +144,17 @@ export const config: AppConfig = {
   isProduction: getEnvironment() === 'production',
 };
 
-// Log configuration in development (helpful for debugging)
-if (config.isDevelopment) {
-  console.log('🔧 App Configuration:', {
-    environment: config.environment,
-    apiUrl: config.apiUrl,
-    apiBaseUrl: config.apiBaseUrl,
-    wsUrl: config.wsUrl,
-    supabaseUrl: config.supabase.url,
-  });
-}
+// Log configuration (helpful for debugging)
+console.log('🔧 App Configuration:', {
+  environment: config.environment,
+  apiUrl: config.apiUrl,
+  apiBaseUrl: config.apiBaseUrl,
+  wsUrl: config.wsUrl,
+  supabaseUrl: config.supabase.url,
+  // Log raw env vars for debugging
+  raw_VITE_API_URL: import.meta.env.VITE_API_URL,
+  raw_VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+});
 
 // Export individual values for convenience
 export const {
