@@ -23,6 +23,7 @@ import StudyMode from "./pages/StudyMode";
 import StudyMaterial from "./pages/StudyMaterial";
 import Library from "./pages/Library";
 import FolderView from "./pages/FolderView";
+import KnowledgeBase from "./pages/KnowledgeBase";
 
 const queryClient = new QueryClient();
 
@@ -55,6 +56,7 @@ const AppContent = () => {
         <Route index element={<Index />} />
         <Route path="marketplace" element={<Marketplace />} />
         <Route path="integrations" element={<Integrations />} />
+        <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
         <Route path="library" element={<Library />} />

@@ -9,7 +9,8 @@ import {
   Sparkles,
   User,
   Store,
-  FolderOpen
+  FolderOpen,
+  Brain
 } from "lucide-react";
 import {
   Sidebar,
@@ -34,6 +35,11 @@ const navigationItems = [
     title: "Library",
     url: "/library", 
     icon: FolderOpen,
+  },
+  {
+    title: "Knowledge Base",
+    url: "/knowledge-base",
+    icon: Brain,
   },
   {
     title: "Marketplace", 
