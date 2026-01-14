@@ -31,9 +31,11 @@ const WEBSOCKET_URL = `ws://localhost:8000/ws/`;
 export const useChatSocket = (userId: string | null) => {
   const [isConnected, setIsConnected] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const streamingMessageRef = useRef<ChatMessage | null>(null);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
+  const agentSpeakingTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Refs for audio playback
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -153,12 +155,32 @@ export const useChatSocket = (userId: string | null) => {
 
       if (receivedMessage.turn_complete) {
         streamingMessageRef.current = null;
+        // Quand le tour est complet, on arrête l'état "agent speaking" après un court délai
+        if (agentSpeakingTimerRef.current) {
+          clearTimeout(agentSpeakingTimerRef.current);
+        }
+        agentSpeakingTimerRef.current = setTimeout(() => {
+          setIsAgentSpeaking(false);
+        }, 500);
         return;
       }
 
       // Handle incoming AUDIO stream from the agent
       if (receivedMessage.mime_type === 'audio/pcm' && receivedMessage.data && isAudioEnabled) {
         try {
+          // L'agent parle lorsqu'il envoie de l'audio
+          setIsAgentSpeaking(true);
+          
+          // Réinitialiser le timer à chaque réception d'audio
+          if (agentSpeakingTimerRef.current) {
+            clearTimeout(agentSpeakingTimerRef.current);
+          }
+          
+          // Si pas d'audio pendant 300ms, on considère que l'agent a terminé de parler
+          agentSpeakingTimerRef.current = setTimeout(() => {
+            setIsAgentSpeaking(false);
+          }, 300);
+          
           // Ensure AudioContext is in running state
           if (audioContextRef.current?.state === 'suspended') {
             audioContextRef.current.resume().catch(err => 
@@ -225,6 +247,11 @@ export const useChatSocket = (userId: string | null) => {
         audioContextRef.current = null;
       }
       audioPlayerNodeRef.current = null;
+      
+      // Nettoyage du timer
+      if (agentSpeakingTimerRef.current) {
+        clearTimeout(agentSpeakingTimerRef.current);
+      }
     };
   }, [userId, initializeAudioPlayer, isAudioEnabled]);
 
@@ -260,5 +287,13 @@ export const useChatSocket = (userId: string | null) => {
     setIsAudioEnabled(prev => !prev);
   }, []);
 
-  return { isConnected, messages, sendTextMessage, sendData, isAudioEnabled, toggleAudio };
+  return { 
+    isConnected, 
+    messages, 
+    sendTextMessage, 
+    sendData, 
+    isAudioEnabled, 
+    toggleAudio,
+    isAgentSpeaking
+  };
 };

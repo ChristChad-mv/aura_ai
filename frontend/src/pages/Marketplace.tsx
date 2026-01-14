@@ -19,6 +19,16 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useIntegrations } from "@/hooks/useIntegrations";
+import { useAuth } from "@/context/AuthContext";
+
+const CLIENT_IDS: Record<string, string> = {
+  gmail: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+  google_calendar: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+  google_drive: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+  spotify: import.meta.env.VITE_SPOTIFY_CLIENT_ID,
+  outlook: import.meta.env.VITE_MICROSOFT_CLIENT_ID,
+  notion: import.meta.env.VITE_NOTION_CLIENT_ID,
+};
 
 // Map des icônes par service
 const serviceIcons: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -42,6 +52,8 @@ export default function Marketplace() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
+  const { user } = useAuth();
+
   useEffect(() => {
     if (error) {
       toast({
@@ -52,10 +64,52 @@ export default function Marketplace() {
     }
   }, [error, toast]);
 
-  const handleConnectService = async (serviceId: string, authUrl: string) => {
+  const handleConnectService = async (
+    serviceId: string, 
+    authUrl: string, 
+    defaultScopes: string[]
+  ) => {
     try {
-      // Redirection vers l'URL OAuth du service
-      window.location.href = authUrl;
+      const clientId = CLIENT_IDS[serviceId]
+      if (!clientId) throw new Error(`Missing client_id for ${serviceId}`);
+      
+      const state = user.id;
+      const redirect = `${import.meta.env.VITE_API_BASE_URL}/api/v1/oauth/callback/${serviceId}`;
+  
+      // Scopes par défaut
+      let scope = defaultScopes.join(" ");
+  
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirect,
+        scope: scope,
+        response_type: "code",
+      });
+
+      if (serviceId === "gmail") {
+        params.set("scope", "https://www.googleapis.com/auth/gmail.modify");
+        params.append("access_type", "offline");
+        params.append("prompt", "consent");
+        params.append("state", `${state}`)
+      }
+      
+      if (serviceId === "google_calendar") {
+        params.set("scope", "https://www.googleapis.com/auth/calendar");
+        params.append("access_type", "offline");
+        params.append("prompt", "consent");
+      }
+      
+      if (serviceId === "google_drive") {
+        params.set("scope", "https://www.googleapis.com/auth/drive");
+        params.append("access_type", "offline");
+        params.append("prompt", "consent");
+      }
+      
+  
+      console.log(serviceId, authUrl, params.toString());
+  
+      window.location.href = `${authUrl}?${params.toString()}`;
+  
     } catch (err) {
       toast({
         title: "Error",
@@ -64,6 +118,7 @@ export default function Marketplace() {
       });
     }
   };
+  
 
   const getCategoryBadgeColor = (category: string) => {
     switch (category) {
@@ -261,7 +316,7 @@ export default function Marketplace() {
                           </div>
 
                           <Button
-                            onClick={() => handleConnectService(service.id, service.auth_url)}
+                            onClick={() => handleConnectService(service.id, service.auth_url, service.default_scopes)}
                             disabled={isConnected}
                             className="w-full"
                             variant={isConnected ? "outline" : "default"}
