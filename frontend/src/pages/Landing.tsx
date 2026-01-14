@@ -141,7 +141,7 @@ const Landing = () => {
             <div className="hidden md:flex items-center space-x-8">
               <a href="#features" className="text-muted-foreground hover:text-foreground transition-colors">Features</a>
               <a href="#integrations" className="text-muted-foreground hover:text-foreground transition-colors">Integrations</a>
-              <a href="#pricing" className="text-muted-foreground hover:text-foreground transition-colors">Pricing</a>
+              {/* <a href="#pricing" className="text-muted-foreground hover:text-foreground transition-colors">Pricing</a> */}
               
               <div className="flex items-center space-x-4">
                 <Link to="/login">
@@ -221,11 +221,11 @@ const Landing = () => {
           </Badge>
           
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-foreground mb-6 leading-tight">
-            Your <span className="bg-gradient-to-r from-primary via-accent to-primary-hover bg-clip-text text-transparent">Voice-Powered</span> Digital Assistant
+            Your <span className="bg-gradient-to-r from-primary via-accent to-primary-hover bg-clip-text text-transparent">Voice-Powered</span> Digital Assistant & Workspace
           </h1>
           
           <p className="text-xl md:text-2xl text-muted-foreground mb-8 max-w-3xl mx-auto leading-relaxed">
-            An intelligent AI companion that seamlessly manages your emails, calendar, and photos with voice commands and thoughtful automation.
+            An intelligent AI companion that manages your emails, calendar, documents, and studies with voice commands and seamless automation.
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
@@ -285,6 +285,60 @@ const Landing = () => {
               <h3 className="text-xl font-semibold mb-4">Photo Organization</h3>
               <p className="text-muted-foreground">
                 Automatic tagging, smart albums, and instant photo searches by description.
+              </p>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Core Features Section */}
+      <section className="py-16 px-4" id="features">
+        <div className="max-w-6xl mx-auto text-center">
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
+            Everything You Need in One Place
+          </h2>
+          <p className="text-xl text-muted-foreground mb-12 max-w-3xl mx-auto">
+            From conversations to document management and study assistance, Aura brings all your productivity tools together.
+          </p>
+          
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <Card className="p-6 text-center hover:shadow-md transition-all duration-300 hover:scale-105">
+              <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-md">
+                <MessageSquare className="w-7 h-7 text-white" />
+              </div>
+              <h3 className="text-lg font-semibold mb-3">Smart Chat</h3>
+              <p className="text-sm text-muted-foreground">
+                Voice & text conversations with context-aware AI responses
+              </p>
+            </Card>
+            
+            <Card className="p-6 text-center hover:shadow-md transition-all duration-300 hover:scale-105">
+              <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-md">
+                <FileText className="w-7 h-7 text-white" />
+              </div>
+              <h3 className="text-lg font-semibold mb-3">Study Mode</h3>
+              <p className="text-sm text-muted-foreground">
+                AI-powered study assistant with notes, flashcards, and quiz generation
+              </p>
+            </Card>
+            
+            <Card className="p-6 text-center hover:shadow-md transition-all duration-300 hover:scale-105">
+              <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-md">
+                <Images className="w-7 h-7 text-white" />
+              </div>
+              <h3 className="text-lg font-semibold mb-3">Library</h3>
+              <p className="text-sm text-muted-foreground">
+                Organize and search through your documents and files effortlessly
+              </p>
+            </Card>
+            
+            <Card className="p-6 text-center hover:shadow-md transition-all duration-300 hover:scale-105">
+              <div className="w-14 h-14 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-md">
+                <Zap className="w-7 h-7 text-white" />
+              </div>
+              <h3 className="text-lg font-semibold mb-3">Integrations</h3>
+              <p className="text-sm text-muted-foreground">
+                Connect Gmail, Calendar, Drive, Notion and more in one place
               </p>
             </Card>
           </div>
@@ -404,6 +458,124 @@ const Landing = () => {
                 </div>
               </Card>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Use Cases Section */}
+      <section className="py-16 px-4">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
+              Built for Every Workflow
+            </h2>
+            <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
+              Whether you're a student, professional, or just managing your personal life, Aura adapts to your needs.
+            </p>
+          </div>
+          
+          <div className="grid lg:grid-cols-3 gap-8">
+            {/* Student Use Case */}
+            <Card className="p-8 hover:shadow-lg transition-all duration-300">
+              <div className="mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center mb-4">
+                  <FileText className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="text-2xl font-semibold mb-2">For Students</h3>
+                <Badge variant="secondary" className="mb-4">Study & Learn</Badge>
+              </div>
+              
+              <p className="text-muted-foreground mb-6 italic">
+                Tired of juggling multiple tabs and AI tools that lose context? Aura reads your documents with you, keeping everything in one place.
+              </p>
+              
+              <ul className="space-y-3 text-muted-foreground">
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Upload course materials and get instant summaries</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Generate flashcards and quizzes automatically</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Ask questions about your study materials</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Organize assignments and deadlines</span>
+                </li>
+              </ul>
+            </Card>
+            
+            {/* Professional Use Case */}
+            <Card className="p-8 hover:shadow-lg transition-all duration-300">
+              <div className="mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center mb-4">
+                  <Mail className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="text-2xl font-semibold mb-2">For Professionals</h3>
+                <Badge variant="secondary" className="mb-4">Work & Productivity</Badge>
+              </div>
+              
+              <p className="text-muted-foreground mb-6 italic">
+                Overwhelmed by emails and calendar management? Control everything through simple voice commands and let Aura handle the busywork.
+              </p>
+              
+              <ul className="space-y-3 text-muted-foreground">
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Manage emails with smart summaries and drafts</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Schedule meetings with natural language</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Connect Notion, Drive, and productivity tools</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Access everything through voice commands</span>
+                </li>
+              </ul>
+            </Card>
+            
+            {/* Personal Use Case */}
+            <Card className="p-8 hover:shadow-lg transition-all duration-300">
+              <div className="mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-lg flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="text-2xl font-semibold mb-2">For Personal Life</h3>
+                <Badge variant="secondary" className="mb-4">Organize & Simplify</Badge>
+              </div>
+              
+              <p className="text-muted-foreground mb-6 italic">
+                Scattered files and too many apps to manage? Aura brings everything together in one intelligent workspace you can control by voice.
+              </p>
+              
+              <ul className="space-y-3 text-muted-foreground">
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Organize photos and documents in one place</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Set reminders and manage your calendar</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Search across all your connected services</span>
+                </li>
+                <li className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
+                  <span>Simplify daily digital tasks with AI</span>
+                </li>
+              </ul>
+            </Card>
           </div>
         </div>
       </section>
