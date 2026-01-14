@@ -10,7 +10,14 @@ if (!supabaseUrl || !supabaseKey) {
   throw new Error('VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY must be set in .env');
 }
 
-const supabase = createClient(supabaseUrl, supabaseKey);
-
+// Créer un client singleton pour éviter les multiples instances
+const supabase = createClient(supabaseUrl, supabaseKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: 'pkce',
+  },
+});
 
 export default supabase;
