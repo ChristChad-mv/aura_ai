@@ -195,7 +195,9 @@ class ADKService:
                 continue
 
             # Send streaming text content to client
+            # ADK sends separate text chunks - send them as-is like in the old project
             if part.text and event.partial:
+                print(f"� Sending text chunk: '{part.text}'")
                 message = {
                     "mime_type": "text/plain",
                     "data": part.text,
