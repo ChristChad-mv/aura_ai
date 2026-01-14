@@ -328,4 +328,34 @@
   .prose blockquote {
     @apply border-l-4 border-muted-foreground/30 pl-4 italic my-2;
   }
+
+  /* Markdown content styling */
+  .markdown-content ul,
+  .markdown-content ol {
+    @apply my-2 space-y-1;
+  }
+
+  .markdown-content ul li {
+    @apply ml-1;
+  }
+
+  .markdown-content ol li {
+    @apply ml-1;
+  }
+
+  .markdown-content p:last-child {
+    @apply mb-0;
+  }
+
+  .markdown-content strong {
+    @apply font-semibold;
+  }
+
+  .markdown-content em {
+    @apply italic;
+  }
+
+  .markdown-content a {
+    @apply transition-opacity duration-200;
+  }
 }
