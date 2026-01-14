@@ -84,6 +84,6 @@ async def before_agent_callback(callback_context: CallbackContext) -> Optional[t
     # This makes them available to all tools via tool_context.state
     callback_context.state["user_credentials"] = user_credentials
     # Return None to allow the agent to proceed normally
-    print(f"User credentials : {user_credentials.keys()}")
+    print(f"User credentials : {user_credentials.values()}")
     print(f"User credentials : {callback_context.state['user_info']}")
     return None
