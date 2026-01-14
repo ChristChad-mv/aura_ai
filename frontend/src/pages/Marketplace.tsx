@@ -137,13 +137,18 @@ export default function Marketplace() {
       
       const state = user.id;
       const redirect = `${config.apiBaseUrl}/api/v1/oauth/callback/${serviceId}`;
+      
+      // Spotify requires 127.0.0.1 instead of localhost for security
+      const finalRedirect = serviceId === "spotify" 
+        ? redirect.replace("localhost", "127.0.0.1")
+        : redirect;
   
       // Scopes par défaut
       const scope = defaultScopes.join(" ");
   
       const params = new URLSearchParams({
         client_id: clientId,
-        redirect_uri: redirect,
+        redirect_uri: finalRedirect,
         scope: scope,
         response_type: "code",
       });
@@ -159,12 +164,23 @@ export default function Marketplace() {
         params.set("scope", "https://www.googleapis.com/auth/calendar");
         params.append("access_type", "offline");
         params.append("prompt", "consent");
+        params.append("state", state);
       }
       
       if (serviceId === "google_drive") {
         params.set("scope", "https://www.googleapis.com/auth/drive");
         params.append("access_type", "offline");
         params.append("prompt", "consent");
+        params.append("state", state);
+      }
+      
+      if (serviceId === "spotify") {
+        // Spotify OAuth parameters
+        params.append("state", state);
+        params.append("show_dialog", "true"); // Force account selection
+      } else if (!serviceId.startsWith("google") && serviceId !== "gmail") {
+        // For other non-Google services, add state parameter
+        params.append("state", state);
       }
       
       window.location.href = `${authUrl}?${params.toString()}`;
