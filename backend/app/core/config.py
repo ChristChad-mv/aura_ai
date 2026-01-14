@@ -14,9 +14,23 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     DEBUG: bool = Field(False, env="DEBUG")
     
+    # Environment detection
+    ENVIRONMENT: str = Field("development", env="ENVIRONMENT")  # development, staging, production
+    
     # CORS settings
     BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173"]
     FRONTEND_URL: str = Field("http://localhost:5173", env="FRONTEND_URL")
+    
+    # Cookie security settings (auto-detected based on environment)
+    @property
+    def cookie_secure(self) -> bool:
+        """Return True if cookies should be secure (HTTPS only)"""
+        return self.ENVIRONMENT == "production"
+    
+    @property
+    def cookie_samesite(self) -> str:
+        """Return appropriate SameSite setting based on environment"""
+        return "none" if self.ENVIRONMENT == "production" else "lax"
     
     # Google Cloud settings
     GCP_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
