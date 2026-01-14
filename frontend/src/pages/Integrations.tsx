@@ -23,6 +23,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { Link } from "react-router-dom";
+import ActiveCard from "@/components/integration/ActiveCard";
+import InactiveCard from "@/components/integration/InactiveCard";
 
 // Map des icônes par service
 const serviceIcons: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -41,7 +43,9 @@ export default function Integrations() {
     integrations,
     isLoading,
     error,
-    toggleIntegration
+    toggleIntegration,
+    deactivateIntegration,
+    deleteIntegration
   } = useIntegrations();
 
   // Gestion des erreurs
@@ -67,6 +71,40 @@ export default function Integrations() {
       toast({
         title: "Error",
         description: err instanceof Error ? err.message : "Échec de la modification de la connexion",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeactivateIntegration = async (integrationId: string) => {
+    try {
+      await deactivateIntegration(integrationId);
+      
+      toast({
+        title: "Service Désactivé",
+        description: "Le service a été désactivé avec succès. Vous pouvez le réactiver à tout moment.",
+      });
+    } catch (err) {
+      toast({
+        title: "Erreur",
+        description: err instanceof Error ? err.message : "Échec de la désactivation du service",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteIntegration = async (integrationId: string) => {
+    try {
+      await deleteIntegration(integrationId);
+      
+      toast({
+        title: "Intégration Supprimée",
+        description: "L'intégration a été supprimée avec succès. Vous devrez vous reconnecter pour utiliser ce service.",
+      });
+    } catch (err) {
+      toast({
+        title: "Erreur",
+        description: err instanceof Error ? err.message : "Échec de la suppression de l'intégration",
         variant: "destructive",
       });
     }
@@ -224,81 +262,16 @@ export default function Integrations() {
                   const tokenStatus = getTokenStatus(integration);
                   
                   return (
-                    <Card key={integration.id} className="integration-card">
-                      <CardHeader className="pb-4">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center">
-                              <IconComponent className="w-6 h-6 text-primary" />
-                            </div>
-                            <div>
-                              <CardTitle className="text-lg flex items-center gap-2">
-                                {integration.service_name}
-                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                              </CardTitle>
-                              {serviceInfo && (
-                                <Badge className={getCategoryBadgeColor(serviceInfo.category)}>
-                                  {serviceInfo.category}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <Switch
-                            checked={integration.is_active}
-                            onCheckedChange={() => handleToggleConnection(integration.id, integration.is_active)}
-                          />
-                        </div>
-                      </CardHeader>
-                      
-                      <CardContent>
-                        <div className="space-y-4">
-                          {/* Token Status */}
-                          <div className="flex items-center gap-2 text-sm">
-                            <Clock className="w-4 h-4" />
-                            <span className={`font-medium ${
-                              tokenStatus.status === 'expired' ? 'text-red-600' :
-                              tokenStatus.status === 'expiring' ? 'text-yellow-600' :
-                              'text-green-600'
-                            }`}>
-                              {tokenStatus.text}
-                            </span>
-                          </div>
-
-                          {/* Scopes */}
-                          <div>
-                            <p className="text-sm font-medium text-muted-foreground mb-2">Permissions accordées:</p>
-                            <div className="flex flex-wrap gap-1">
-                              {integration.scopes.slice(0, 3).map((scope, index) => (
-                                <Badge key={index} variant="outline" className="text-xs">
-                                  {scope}
-                                </Badge>
-                              ))}
-                              {integration.scopes.length > 3 && (
-                                <Badge variant="outline" className="text-xs">
-                                  +{integration.scopes.length - 3}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Connected date */}
-                          <div className="text-xs text-muted-foreground">
-                            Connecté le {new Date(integration.created_at).toLocaleDateString()}
-                          </div>
-
-                          {/* Actions */}
-                          <div className="flex gap-2 pt-2">
-                            <Button variant="outline" size="sm" className="flex-1">
-                              <Settings className="w-4 h-4 mr-2" />
-                              Paramètres
-                            </Button>
-                            <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <ActiveCard
+                      key={integration.id}
+                      integration={integration}
+                      serviceInfo={serviceInfo}
+                      IconComponent={IconComponent}
+                      onToggle={handleToggleConnection}
+                      onDeactivate={handleDeactivateIntegration}
+                      onDelete={handleDeleteIntegration}
+                      getCategoryBadgeColor={getCategoryBadgeColor}
+                    />
                   );
                 })}
               </div>
@@ -319,55 +292,13 @@ export default function Integrations() {
                   const IconComponent = serviceIcons[integration.service_id] || Shield;
                   
                   return (
-                    <Card key={integration.id} className="integration-card opacity-60">
-                      <CardHeader className="pb-4">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                              <IconComponent className="w-6 h-6 text-gray-500" />
-                            </div>
-                            <div>
-                              <CardTitle className="text-lg flex items-center gap-2">
-                                {integration.service_name}
-                                <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
-                              </CardTitle>
-                              {serviceInfo && (
-                                <Badge variant="outline" className="text-gray-500">
-                                  {serviceInfo.category}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <Switch
-                            checked={integration.is_active}
-                            onCheckedChange={() => handleToggleConnection(integration.id, integration.is_active)}
-                          />
-                        </div>
-                      </CardHeader>
-                      
-                      <CardContent>
-                        <div className="space-y-4">
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Info className="w-4 h-4" />
-                            <span>Service désactivé</span>
-                          </div>
-
-                          <div className="text-xs text-muted-foreground">
-                            Dernière activité le {new Date(integration.updated_at).toLocaleDateString()}
-                          </div>
-
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="w-full"
-                            onClick={() => handleToggleConnection(integration.id, integration.is_active)}
-                          >
-                            <CheckCircle className="w-4 h-4 mr-2" />
-                            Réactiver
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <InactiveCard
+                      key={integration.id}
+                      integration={integration}
+                      serviceInfo={serviceInfo}
+                      IconComponent={IconComponent}
+                      onToggle={handleToggleConnection}
+                    />
                   );
                 })}
               </div>
