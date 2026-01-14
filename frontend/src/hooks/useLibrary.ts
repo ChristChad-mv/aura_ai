@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import supabase from '../../supabaseClient';
+import { config } from '@/lib/config';
 
 /**
  * Interface for a file in the user's library
@@ -123,7 +124,7 @@ export const useLibrary = (): UseLibraryReturn => {
   const [currentFolder, setCurrentFolder] = useState<string | null>(null);
   const [currentFolderInfo, setCurrentFolderInfo] = useState<LibraryFolder | null>(null);
 
-  const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
+  const API_BASE = config.apiUrl;
 
   const getAuthHeaders = useCallback(() => {
     return {
