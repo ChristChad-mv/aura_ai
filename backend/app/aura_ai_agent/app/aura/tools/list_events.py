@@ -7,7 +7,7 @@ import datetime
 from .calendar_utils import format_event_time, get_calendar_service
 
 
-def list_events(
+def calendar_list_events(
     start_date: str,
     days: int,
 ) -> dict:

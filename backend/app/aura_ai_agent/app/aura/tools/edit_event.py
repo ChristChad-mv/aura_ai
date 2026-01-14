@@ -5,7 +5,7 @@ Edit event tool for Google Calendar integration.
 from .calendar_utils import get_calendar_service, parse_datetime
 
 
-def edit_event(
+def calendar_edit_event(
     event_id: str,
     summary: str,
     start_time: str,

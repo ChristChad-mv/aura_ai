@@ -5,7 +5,7 @@ Delete event tool for Google Calendar integration.
 from .calendar_utils import get_calendar_service
 
 
-def delete_event(
+def calendar_delete_event(
     event_id: str,
     confirm: bool,
 ) -> dict:

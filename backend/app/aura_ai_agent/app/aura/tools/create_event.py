@@ -7,7 +7,7 @@ import datetime
 from .calendar_utils import get_calendar_service, parse_datetime
 
 
-def create_event(
+def calendar_create_event(
     summary: str,
     start_time: str,
     end_time: str,
