@@ -16,10 +16,10 @@ interface ChatWelcomeProps {
  */
 export function ChatWelcome({ onSuggestionClick }: ChatWelcomeProps) {
   const suggestions = [
-    { icon: "📧", text: "Résume mes emails d'aujourd'hui" },
+    { icon: "📧", text: "Summarize my emails from today" },
     { icon: "📄", text: "@doc " },
-    { icon: "📅", text: "Quel est mon emploi du temps ?" },
-    { icon: "🔍", text: "@search Dernières news IA" },
+    { icon: "📅", text: "What's my schedule?" },
+    { icon: "🔍", text: "@search Latest AI news" },
   ];
 
   return (
