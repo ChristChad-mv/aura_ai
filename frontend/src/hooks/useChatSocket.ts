@@ -273,7 +273,7 @@ export const useChatSocket = (userId: string | null) => {
             streamingMessageRef.current = null;
             lastProcessedChunkRef.current = '';
           }, 300); // 300ms delay for smooth fade out of typing indicator
-        }, 1500);
+        }, 2000);
       }
     };
 
