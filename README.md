@@ -1,14 +1,14 @@
-# 🌟 Aura AI - Intelligent Personal Assistant & Study Workspace
+# 🌟 Aura AI - Your Voice-Powered Digital Assistant & Workspace
 
 [![Deploy Status](https://img.shields.io/badge/deploy-production-success)](https://aura-ai-five.vercel.app)
 [![Backend](https://img.shields.io/badge/backend-Cloud%20Run-blue)](https://aura-ai-oyam42wcpq-ew.a.run.app)
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 
-**Aura AI** is a comprehensive full-stack platform combining two powerful systems:
+**Aura AI** is an intelligent personal assistant that brings your digital life together in one place.
 
-🤖 **AI Agent System**: An intelligent personal assistant that integrates with your digital life (Gmail, Calendar, Drive, Notion, Spotify, Reddit, etc.) through natural language interactions and function calling.
+🤖 **Smart Assistant**: Talk to Aura like a friend. Manage your emails, calendar, files, and more - all through simple conversations. Connect your favorite apps (Gmail, Calendar, Drive, Notion, Spotify) and let Aura handle the busywork.
 
-📚 **RAG Study Workspace**: An advanced study environment powered by Vertex AI RAG Engine for document analysis, interactive learning, and knowledge management with PDF viewing, flashcards, quizzes, and AI-powered study assistance.
+📚 **Study Workspace**: Upload your study materials and let Aura help you learn. Get instant summaries, generate flashcards, take quizzes, and ask questions about your documents - all powered by AI that actually understands your content.
 
 ---
 
