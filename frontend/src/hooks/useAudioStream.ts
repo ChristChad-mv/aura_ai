@@ -3,8 +3,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 // Type for the function that sends data over the WebSocket
 type SendDataFunc = (payload: { mime_type: string; data: string }) => void;
 
-// Audio configuration required by the backend
-const AUDIO_SAMPLE_RATE = 16000;
+// Audio configuration - use 24kHz to match agent's output
+const AUDIO_SAMPLE_RATE = 24000;
 const AUDIO_ENCODING = "audio/pcm";
 
 export const useAudioStream = (sendData: SendDataFunc) => {
@@ -36,7 +36,7 @@ export const useAudioStream = (sendData: SendDataFunc) => {
     try {
       if (!audioContextRef.current) {
         console.log('Creating new AudioContext');
-        // Create AudioContext with specific sample rate
+        // Create AudioContext with unified sample rate
         const context = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE });
         audioContextRef.current = context;
       }
@@ -51,7 +51,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
         console.log('Loading AudioWorklet modules');
         // Load the audio worklets
         await audioContextRef.current.audioWorklet.addModule('/pcm-recorder-processor.js');
-        await audioContextRef.current.audioWorklet.addModule('/pcm-player-processor.js');
         audioWorkletLoaded.current = true;
       }
       
@@ -140,8 +139,8 @@ export const useAudioStream = (sendData: SendDataFunc) => {
     return () => {
       stopRecording();
       
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
+      if (audioContextRef.current?.state !== 'closed') {
+        audioContextRef.current?.close();
         audioContextRef.current = null;
       }
       

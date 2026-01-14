@@ -61,16 +61,15 @@ export const useChatSocket = (userId: string | null) => {
     
     try {
       console.log('Initializing audio player...');
-      // Use 24000 Hz sample rate to match the backend's audio generation
+      // Use 24000 Hz sample rate to match the agent's audio generation
       const context = new AudioContext({ sampleRate: 24000 });
       audioContextRef.current = context;
       
       // Only load worklet modules if not already loaded
       if (!audioWorkletLoadedRef.current) {
         console.log('Loading audio worklet modules...');
-        // Load both worklet processors
+        // Load only the player processor for audio playback
         await context.audioWorklet.addModule('/pcm-player-processor.js');
-        await context.audioWorklet.addModule('/pcm-recorder-processor.js');
         audioWorkletLoadedRef.current = true;
         console.log('Audio worklet modules loaded successfully');
       }
@@ -83,14 +82,7 @@ export const useChatSocket = (userId: string | null) => {
       playerNode.connect(context.destination);
       console.log('Audio player initialized successfully and connected to speakers');
       
-      // Play a short test tone to verify audio is working
-      const testBuffer = new Int16Array(2400); // 0.1 second at 24kHz
-      for (let i = 0; i < testBuffer.length; i++) {
-        // Generate a simple sine wave tone
-        testBuffer[i] = Math.sin(i * 0.1) * 10000;
-      }
-      playerNode.port.postMessage(testBuffer.buffer);
-      console.log('Test tone played');
+      // Skip test tone for cleaner experience
       
     } catch (error) {
       console.error('Failed to initialize audio player:', error);
@@ -240,12 +232,8 @@ export const useChatSocket = (userId: string | null) => {
 
     return () => {
       socket.close();
-      if (audioContextRef.current) {
-        audioContextRef.current.close().catch(err => 
-          console.error('Error closing AudioContext:', err)
-        );
-        audioContextRef.current = null;
-      }
+      // Don't close AudioContext here as it might be used by useAudioStream
+      // Just disconnect the player node
       audioPlayerNodeRef.current = null;
       
       // Nettoyage du timer

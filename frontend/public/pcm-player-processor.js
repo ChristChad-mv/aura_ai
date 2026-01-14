@@ -6,7 +6,7 @@ class PCMPlayerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
 
-    // Init buffer
+    // Init buffer - adjusted for 24kHz
     this.bufferSize = 24000 * 180; // 24kHz x 180 seconds
     this.buffer = new Float32Array(this.bufferSize);
     this.writeIndex = 0;
@@ -14,18 +14,20 @@ class PCMPlayerProcessor extends AudioWorkletProcessor {
 
     // Handle incoming messages from main thread
     this.port.onmessage = (event) => {
-      // Reset the buffer when 'endOfAudio' message received
-      if (event.data.command === "endOfAudio") {
-        this.readIndex = this.writeIndex; // Clear the buffer
-        console.log("endOfAudio received, clearing the buffer.");
+      // Handle audio data (ArrayBuffer from frontend)
+      if (event.data instanceof ArrayBuffer && event.data.byteLength > 0) {
+        const int16Samples = new Int16Array(event.data);
+        this._enqueue(int16Samples);
         return;
       }
 
-      // Decode the base64 data to int16 array.
-      const int16Samples = new Int16Array(event.data);
-
-      // Add the audio data to the buffer
-      this._enqueue(int16Samples);
+      // Handle control commands
+      if (event.data && typeof event.data === 'object' && event.data.command) {
+        if (event.data.command === "endOfAudio" || event.data.command === "clear_buffer") {
+          this.readIndex = this.writeIndex; // Clear the buffer
+          console.log(`${event.data.command} received, clearing the buffer.`);
+        }
+      }
     };
   }
 

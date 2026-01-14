@@ -4,21 +4,30 @@ import { MicrophoneButton } from "./MicrophoneButton";
 import { VoiceOverlay } from "./VoiceOverlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, VolumeX, Volume2, RefreshCw } from "lucide-react";
+import { Send, VolumeX, Volume2, RefreshCw, Paperclip, Mic, MicOff } from "lucide-react";
 import { useChatSocket } from "@/hooks/useChatSocket";
 import { useAudioStream } from "@/hooks/useAudioStream";
 import { useSession } from "@/hooks/useSession";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/context/AuthContext";
 
 type MicState = "idle" | "listening" | "thinking";
 
 export function ChatContainer() {
-  // Get the persistent session ID
-  const sessionId = useSession();
+  const { user } = useAuth();
 
   // Pass the session ID to the chat socket hook
-  const { messages, sendTextMessage, sendData, isConnected, isAudioEnabled, toggleAudio, isAgentSpeaking } = useChatSocket(sessionId);
+  const { 
+    messages, 
+    sendTextMessage, 
+    sendData, 
+    isConnected, 
+    isAudioEnabled, 
+    toggleAudio, 
+    isAgentSpeaking 
+  } = useChatSocket(user.id);
+
   const { isRecording, startRecording, stopRecording } = useAudioStream(sendData);
   
   // État pour contrôler l'affichage de l'overlay vocal
@@ -26,9 +35,10 @@ export function ChatContainer() {
 
   const [inputText, setInputText] = useState("");
   const [micPermissionGranted, setMicPermissionGranted] = useState<boolean | null>(null);
-  const [isThinking, setIsThinking] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const scrollToBottom = () => {
@@ -79,10 +89,25 @@ export function ChatContainer() {
     
     sendTextMessage(inputText);
     setInputText("");
-    
-    // Briefly show thinking state for better feedback
-    setIsThinking(true);
-    setTimeout(() => setIsThinking(false), 300);
+    setSelectedFile(null);
+  };
+
+  // Handle file selection
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      toast({
+        title: "File selected",
+        description: `${file.name} ready to send`,
+        duration: 2000,
+      });
+    }
+  };
+
+  // Handle file attachment button click
+  const handleAttachFile = () => {
+    fileInputRef.current?.click();
   };
 
   // Handle microphone toggle with permission checks
@@ -103,8 +128,8 @@ export function ChatContainer() {
         await startRecording();
         setShowVoiceOverlay(true);
         toast({
-          title: "Microphone active",
-          description: "Speak now. Tap again to stop recording.",
+          title: "Voice recording started",
+          description: "Speak now. Click again to stop.",
           duration: 3000,
         });
       } catch (error) {
@@ -124,13 +149,6 @@ export function ChatContainer() {
       e.preventDefault();
       handleSendMessage();
     }
-  };
-
-  // Determine microphone state from the hook
-  const getMicState = (): MicState => {
-    if (isRecording) return "listening";
-    if (isThinking) return "thinking";
-    return "idle";
   };
 
   // Create new chat session
@@ -214,56 +232,89 @@ export function ChatContainer() {
 
       {/* Input Area - Fixed at bottom */}
       <div className="border-t border-border bg-card/50 backdrop-blur-sm p-4 md:p-6 shrink-0 sticky bottom-0 z-10">
-        <div className="flex flex-col items-center gap-4 md:gap-6 max-w-4xl mx-auto">
-          {/* Audio Controls Row */}
-          <div className="flex items-center gap-4">
-            <MicrophoneButton
-              state={getMicState()}
-              onToggle={handleMicToggle}
-              isConnected={isConnected}
+        <div className="max-w-4xl mx-auto">
+          {/* Simple input row like the example */}
+          <div className="flex items-center gap-3 bg-white dark:bg-gray-800 rounded-full border border-gray-200 dark:border-gray-700 px-4 py-2 shadow-sm">
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleFileSelect}
+              className="hidden"
+              accept="image/*,.pdf,.doc,.docx,.txt"
             />
             
-            {/* Speaker Button - toggle audio playback */}
+            {/* Add button (like + in the example) */}
             <Button
-              onClick={toggleAudio}
-              className={`w-12 h-12 rounded-full p-0 transition-all duration-300 hover:scale-105 ${
-                isAudioEnabled ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'
-              }`}
+              onClick={handleAttachFile}
+              disabled={!isConnected || isRecording || !user.id}
               variant="ghost"
-              title={isAudioEnabled ? "Mute agent responses" : "Unmute agent responses"}
+              size="sm"
+              className="rounded-full w-8 h-8 p-0 text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+              title="Attach file"
             >
-              {isAudioEnabled ? (
-                <Volume2 className="w-5 h-5 text-white" />
-              ) : (
-                <VolumeX className="w-5 h-5 text-white" />
-              )}
+              <Paperclip className="w-4 h-4" />
             </Button>
-          </div>
-
-          {/* Text Input */}
-          <div className="w-full flex gap-3">
+            
+            {/* Text Input */}
             <Input
               ref={inputRef}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder={isConnected ? "Type your message or use the microphone..." : "Connecting to agent..."}
-              className="flex-1 rounded-full px-4 py-3 border-2 focus:border-primary transition-colors"
-              disabled={!isConnected || isRecording || !sessionId}
+              placeholder={selectedFile ? `File: ${selectedFile.name} - Type message...` : "Ask anything"}
+              className="flex-1 border-0 bg-transparent focus:ring-0 focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
+              disabled={!isConnected || isRecording || !user.id}
             />
+            
+            {/* Voice Recording Button */}
             <Button
-              onClick={handleSendMessage}
-              disabled={!inputText.trim() || !isConnected || isRecording || !sessionId}
-              className="rounded-full w-12 h-12 p-0 gradient-primary shadow-glow hover:scale-105 transition-transform"
+              onClick={handleMicToggle}
+              disabled={!isConnected || !user.id}
+              variant="ghost"
+              size="sm"
+              className={`rounded-full w-8 h-8 p-0 transition-all ${
+                isRecording ? 'text-red-500 animate-pulse' : 'text-gray-500 hover:text-gray-700'
+              }`}
+              title={isRecording ? "Stop voice recording" : "Start voice recording"}
             >
-              <Send className="w-4 h-4 text-white" />
+              {isRecording ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
             </Button>
-          </div>
-          
-          {/* Connection status indicator */}
-          <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-amber-500 animate-pulse'}`}></div>
-            {isConnected ? "Connected to Aura AI" : "Connecting..."}
+
+            {/* Audio waves button (like in example) */}
+            <Button
+              onClick={toggleAudio}
+              disabled={!isConnected}
+              variant="ghost"
+              size="sm"
+              className={`rounded-full w-8 h-8 p-0 transition-all ${
+                isAudioEnabled ? 'text-gray-700' : 'text-gray-400'
+              }`}
+              title={isAudioEnabled ? "Audio enabled" : "Audio disabled"}
+            >
+              {/* Audio waves icon like in the example */}
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 12h3l3-9 6 18 3-9h3"/>
+              </svg>
+            </Button>
+            
+            {/* Send button (auto-send on Enter, so make it subtle) */}
+            {inputText.trim() && (
+              <Button
+                onClick={handleSendMessage}
+                disabled={!inputText.trim() || !isConnected || isRecording}
+                variant="ghost"
+                size="sm"
+                className="rounded-full w-8 h-8 p-0 text-blue-500 hover:text-blue-600 transition-all"
+                title="Send message"
+              >
+                <Send className="w-4 h-4" />
+              </Button>
+            )}
           </div>
         </div>
       </div>
