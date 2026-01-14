@@ -37,6 +37,7 @@ venv.bak/
 
 # Service accounts and credentials - CRITICAL
 service-account.json
+service-account-base64.txt
 credentials.json
 token.pickle
 token.json
