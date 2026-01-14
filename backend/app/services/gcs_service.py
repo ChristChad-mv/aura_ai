@@ -331,9 +331,8 @@ class GCSService:
         """Rafraîchit l'URL signée d'un fichier"""
         try:
             path = gcs_path.replace(f"gs://{self.bucket_name}/", "")
-            blob = self.bucket.blob(path)
-            
             expiration_time = datetime.utcnow() + timedelta(hours=expiration_hours)
-            return self._generate_signed_url(gcs_path, expiration_time)
+            return self._generate_signed_url(path, expiration_time)
+                    
         except Exception as e:
             raise Exception(f"Erreur rafraîchissement URL: {str(e)}")
