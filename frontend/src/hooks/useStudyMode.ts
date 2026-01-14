@@ -155,9 +155,7 @@ export const useStudyMode = (): UseStudyModeReturn => {
           setStudyFolderId(studyId);
           return studyId;
         } else {
-          // No subfolders yet, trigger creation by uploading a dummy file or calling the endpoint
-          // For now, we'll just mark it as initialized
-          console.log('📁 Study folder initialized (no subfolders yet)');
+          // No subfolders yet, will be created on first file upload
           return null;
         }
       }
@@ -269,8 +267,8 @@ export const useStudyMode = (): UseStudyModeReturn => {
       setUploadProgress(100);
 
       await refreshFiles(subfolderId || currentFolder || undefined);
-      await getStats();
-
+      // Refresh stats after upload - will be called via useEffect
+      
       return true;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur inconnue';
@@ -310,8 +308,8 @@ export const useStudyMode = (): UseStudyModeReturn => {
       }
 
       setFiles(prev => prev.filter(f => f.id !== fileId));
-      await getStats();
-
+      // Stats will be refreshed via useEffect when files change
+      
       return true;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur inconnue';
@@ -725,14 +723,14 @@ export const useStudyMode = (): UseStudyModeReturn => {
       refreshFiles();
       refreshSubfolders();
     }
-  }, [user]);
+  }, [user, initializeStudyFolder, refreshFiles, refreshSubfolders]);
 
-  // Refresh stats when folders change
+  // Refresh stats when folders or files change
   useEffect(() => {
     if (user && folders.length > 0) {
       getStats();
     }
-  }, [user, folders]);
+  }, [user, folders, getStats]);
 
   return {
     files,

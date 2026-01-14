@@ -48,13 +48,10 @@ export const useChatSocket = (userId: string | null) => {
   // Initialize audio player (only called when entering audio mode)
   const initializeAudioPlayer = useCallback(async () => {
     if (audioContextRef.current && audioPlayerNodeRef.current) {
-      console.log('Audio player already initialized');
-      
       // Make sure the audio context is resumed
       if (audioContextRef.current.state === 'suspended') {
         try {
           await audioContextRef.current.resume();
-          console.log('AudioContext resumed successfully');
         } catch (error) {
           console.error('Failed to resume AudioContext:', error);
         }
@@ -63,18 +60,15 @@ export const useChatSocket = (userId: string | null) => {
     }
     
     try {
-      console.log('Initializing audio player...');
       // Use 24000 Hz sample rate to match the agent's audio generation
       const context = new AudioContext({ sampleRate: 24000 });
       audioContextRef.current = context;
       
       // Only load worklet modules if not already loaded
       if (!audioWorkletLoadedRef.current) {
-        console.log('Loading audio worklet modules...');
         // Load only the player processor for audio playback
         await context.audioWorklet.addModule('/pcm-player-processor.js');
         audioWorkletLoadedRef.current = true;
-        console.log('Audio worklet modules loaded successfully');
       }
       
       // Create the player node using the pcm-player-processor
@@ -83,7 +77,6 @@ export const useChatSocket = (userId: string | null) => {
       
       // Connect the player node to the audio context destination (speakers)
       playerNode.connect(context.destination);
-      console.log('Audio player initialized successfully and connected to speakers');
       
     } catch (error) {
       console.error('Failed to initialize audio player:', error);
@@ -128,17 +121,14 @@ export const useChatSocket = (userId: string | null) => {
     if (!userId) return;
 
     // Connect to the WebSocket ONCE in text mode (we'll switch modes via messages)
-    console.log('Connecting WebSocket in TEXT mode (will switch dynamically)');
     const socket = new WebSocket(`${WEBSOCKET_URL}${userId}?is_audio=false`);
     ws.current = socket;
 
     socket.onopen = () => {
-      console.log('WebSocket connected');
       setIsConnected(true);
     };
 
     socket.onclose = () => {
-      console.log('WebSocket disconnected');
       setIsConnected(false);
     };
 
@@ -191,8 +181,6 @@ export const useChatSocket = (userId: string | null) => {
             return; // Skip this audio chunk, we'll catch the next one
           }
           
-          console.log('Received audio data chunk, length:', receivedMessage.data.length);
-          
           // Decode Base64 to Uint8Array
           const audioData = atob(receivedMessage.data);
           const audioBuffer = new Uint8Array(audioData.length);
@@ -202,7 +190,6 @@ export const useChatSocket = (userId: string | null) => {
           
           // Send the audio buffer to the player worklet
           audioPlayerNodeRef.current.port.postMessage(audioBuffer.buffer);
-          console.log('Audio data sent to player worklet');
         } catch (error) {
           console.error('Error processing audio data:', error);
         }
@@ -260,14 +247,12 @@ export const useChatSocket = (userId: string | null) => {
         action: 'switch_mode',
         is_audio: audioMode
       };
-      console.log(`Sending mode switch to ${audioMode ? 'AUDIO' : 'TEXT'} mode`);
       ws.current.send(JSON.stringify(controlMessage));
     }
   }, []);
 
   // Enable audio mode - initializes audio player and tells backend to switch
   const enableAudioMode = useCallback(async () => {
-    console.log('Enabling audio mode...');
     try {
       // Initialize audio player first
       await initializeAudioPlayer();
@@ -275,7 +260,6 @@ export const useChatSocket = (userId: string | null) => {
       setIsAudioMode(true);
       // Tell backend to switch to audio mode
       switchMode(true);
-      console.log('Audio mode enabled successfully');
     } catch (error) {
       console.error('Failed to enable audio mode:', error);
       throw error;
@@ -284,7 +268,6 @@ export const useChatSocket = (userId: string | null) => {
 
   // Disable audio mode - tells backend to switch back to text mode
   const disableAudioMode = useCallback(() => {
-    console.log('Disabling audio mode...');
     setIsAudioMode(false);
     setIsAgentSpeaking(false);
     
@@ -295,8 +278,6 @@ export const useChatSocket = (userId: string | null) => {
     
     // Tell backend to switch to text mode
     switchMode(false);
-    
-    console.log('Audio mode disabled, switched to text mode');
   }, [switchMode]);
 
   // Specific function for sending a text message

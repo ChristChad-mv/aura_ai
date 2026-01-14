@@ -35,7 +35,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
   const initializeAudio = useCallback(async () => {
     try {
       if (!audioContextRef.current) {
-        console.log('Creating new AudioContext');
         // Create AudioContext with unified sample rate
         const context = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE });
         audioContextRef.current = context;
@@ -48,7 +47,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
       
       // Only load the worklets once
       if (!audioWorkletLoaded.current) {
-        console.log('Loading AudioWorklet modules');
         // Load the audio worklets
         await audioContextRef.current.audioWorklet.addModule('/pcm-recorder-processor.js');
         audioWorkletLoaded.current = true;
@@ -69,7 +67,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
         throw new Error('Failed to initialize AudioContext');
       }
 
-      console.log('Requesting microphone access...');
       // Get microphone access with single channel audio
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: { 
@@ -79,7 +76,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
         } 
       });
       mediaStreamRef.current = stream;
-      console.log('Microphone access granted');
 
       // Create a source from the microphone stream
       const source = audioContext.createMediaStreamSource(stream);
@@ -106,7 +102,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
       // Connect the microphone source to the recorder node
       source.connect(recorderNode);
       setIsRecording(true);
-      console.log('Recording started successfully');
 
     } catch (error) {
       console.error('Failed to start recording:', error);
@@ -116,7 +111,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
 
   // Function to stop recording
   const stopRecording = useCallback(() => {
-    console.log('Stopping recording');
     // Set active flag to false to stop sending audio
     isActiveRef.current = false;
 
@@ -131,7 +125,6 @@ export const useAudioStream = (sendData: SendDataFunc) => {
     }
 
     setIsRecording(false);
-    console.log('Recording stopped');
   }, []);
   
   // Clean up on unmount

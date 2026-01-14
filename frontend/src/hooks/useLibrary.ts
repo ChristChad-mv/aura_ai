@@ -168,13 +168,10 @@ export const useLibrary = (): UseLibraryReturn => {
    */
   const getAllUserFiles = useCallback(async (): Promise<SimpleLibraryFile[]> => {
     if (!user) {
-      console.warn('getAllUserFiles: Utilisateur non connecté');
       return [];
     }
 
     try {
-      console.log('🔄 getAllUserFiles: Appel RPC pour user_id:', user.id);
-      
       const { data, error } = await supabase.rpc('get_all_user_files', {
         p_user_id: user.id
       });
@@ -183,8 +180,6 @@ export const useLibrary = (): UseLibraryReturn => {
         console.error('❌ getAllUserFiles: Erreur RPC:', error);
         throw error;
       }
-
-      console.log('✅ getAllUserFiles: Fichiers récupérés:', data?.length || 0);
       
       return data || [];
     } catch (err) {
