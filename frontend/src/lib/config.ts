@@ -117,28 +117,43 @@ validateEnvVars();
 
 /**
  * Gets the default API URL based on environment
+ * Returns localhost for development, requires explicit config for production
  */
 function getDefaultApiUrl(): string {
   const env = getEnvironment();
-  // Only use localhost in development, throw error in production
   if (env === 'development') {
     return 'http://localhost:8000/api/v1';
   }
-  // In production, we require explicit configuration
+  // In production, VITE_API_URL is required
   throw new Error('VITE_API_URL must be set in production environment');
 }
 
 /**
  * Gets the default API Base URL based on environment
+ * Returns localhost for development, requires explicit config for production
  */
 function getDefaultApiBaseUrl(): string {
   const env = getEnvironment();
-  // Only use localhost in development, throw error in production
   if (env === 'development') {
     return 'http://localhost:8000';
   }
-  // In production, we require explicit configuration
+  // In production, VITE_API_BASE_URL is required
   throw new Error('VITE_API_BASE_URL must be set in production environment');
+}
+
+/**
+ * Gets the WebSocket URL
+ * Builds from API Base URL or uses explicit VITE_WS_URL if provided
+ */
+function getWebSocketUrl(): string {
+  // If explicitly set, use it
+  if (import.meta.env.VITE_WS_URL) {
+    return import.meta.env.VITE_WS_URL;
+  }
+  
+  // Otherwise, build from API Base URL
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || getDefaultApiBaseUrl();
+  return buildWebSocketUrl(baseUrl);
 }
 
 /**
@@ -148,8 +163,8 @@ function getDefaultApiBaseUrl(): string {
 export const config: AppConfig = {
   // API Configuration
   apiUrl: import.meta.env.VITE_API_URL || getDefaultApiUrl(),
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || getDefaultApiBaseUrl(),
-  wsUrl: import.meta.env.VITE_WS_URL || buildWebSocketUrl(import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || getDefaultApiBaseUrl()),
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || getDefaultApiBaseUrl(),
+  wsUrl: getWebSocketUrl(),
   
   // Supabase Configuration
   supabase: {
