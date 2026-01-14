@@ -1,20 +1,39 @@
+from typing import List, Union, Optional
 from pydantic_settings import BaseSettings
 from pydantic import Field
 
+
 class Settings(BaseSettings):
-    APP_NAME: str = "Aura AI Backend"
-    API_V1_STR: str = "/api/v1"
+    """
+    Application settings.
     
-    # CORS Origins
-    # Use a comma-separated string in .env or a list here
-    BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:5173"]
-
-    # In the future, you can add more settings like:
-    # GEMINI_API_KEY: str = Field(..., env="GEMINI_API_KEY")
-    # DATABASE_URL: str
-
+    These settings are loaded from environment variables and the .env file.
+    """
+    # Basic application settings
+    APP_NAME: str = "Aura AI Assistant"
+    API_V1_STR: str = "/api/v1"
+    DEBUG: bool = Field(False, env="DEBUG")
+    
+    # CORS settings
+    BACKEND_CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000", "http://localhost:5173"]
+    
+    # Google Cloud settings
+    GCP_PROJECT_ID: str = Field("", env="GCP_PROJECT_ID")
+    GCP_LOCATION: str = Field("us-central1", env="GCP_LOCATION")
+    REASONING_ENGINE_APP_NAME: str = Field("", env="REASONING_ENGINE_APP_NAME")
+    USE_VERTEX_AI: bool = Field(False, env="USE_VERTEX_AI")
+    
+    # Supabase settings
+    SUPABASE_URL: str = Field("", env="SUPABASE_URL")
+    SUPABASE_KEY: str = Field("", env="SUPABASE_KEY")
+    
+    # Service integration settings
+    SERVICE_VALIDATION_ENABLED: bool = Field(True, env="SERVICE_VALIDATION_ENABLED")
+    SERVICE_VALIDATION_CACHE_TTL: int = Field(300, env="SERVICE_VALIDATION_CACHE_TTL")  # 5 minutes in seconds
+    
     class Config:
         env_file = ".env"
         case_sensitive = True
+
 
 settings = Settings()
