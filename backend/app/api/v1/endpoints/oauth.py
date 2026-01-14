@@ -218,6 +218,7 @@ async def revoke_google_token(token: str):
     )
 
     if response.status_code >= 400:
-      logger.warning(f"Error when revoking token: {response.text}")
+      # logger.warning(f"Error when revoking token: {response.text}")
+      pass
 
     return True

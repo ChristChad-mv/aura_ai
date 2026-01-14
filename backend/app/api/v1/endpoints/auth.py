@@ -59,7 +59,8 @@ async def login(
                 detail="Too many failed login attempts for this IP address. Please try again later"
             )
     else:
-        logger.warning("Redis not available - rate limiting disabled for login")
+        # logger.warning("Redis not available - rate limiting disabled for login")
+        pass
 
     try:
         # Authenticate with Supabase

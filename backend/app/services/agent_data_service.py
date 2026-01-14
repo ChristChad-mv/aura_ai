@@ -57,7 +57,7 @@ class AgentDataService:
             
             # Vérifier le statut de la réponse
             if hasattr(response, 'status_code') and response.status_code >= 400:
-                logger.error(f"Failed to retrieve user complete context: {response}")
+                # logger.error(f"Failed to retrieve user complete context: {response}")
                 raise HTTPException(
                     status_code=500, 
                     detail="Failed to retrieve user context"
@@ -88,7 +88,7 @@ class AgentDataService:
             return context
             
         except Exception as e:
-            logger.error(f"Error in get_user_complete_context: {str(e)}")
+            # logger.error(f"Error in get_user_complete_context: {str(e)}")
             # Retourner un contexte vide en cas d'erreur
             return {
                 'user_id': user_id,

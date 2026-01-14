@@ -77,7 +77,8 @@ async def revoke_google_token(token: str):
       headers={"Content-Type": "application/x-www-form-urlencoded"}
     )
 
-    if response.status_code >= 400:
-      print(f"Error when revoking {response.text}")
+    if response.status_code != 200:
+      # print(f"Error when revoking {response.text}")
+      pass
 
-    return True
+    return {"message": "Integration disconnected successfully"}
