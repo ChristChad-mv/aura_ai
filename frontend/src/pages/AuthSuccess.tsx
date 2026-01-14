@@ -33,21 +33,21 @@ const AuthSuccess: React.FC = () => {
           <div className="flex justify-center mb-4">
             <CheckCircleIcon className="h-16 w-16 text-green-500" />
           </div>
-          <CardTitle className="text-2xl">Intégration réussie !</CardTitle>
+          <CardTitle className="text-2xl">Integration Successful!</CardTitle>
           <CardDescription className="text-lg">
-            {displayName} a été connecté avec succès à votre compte Aura AI.
+            {displayName} has been successfully connected to your Aura AI account.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <p className="mb-6">
-            Vous pouvez maintenant utiliser Aura AI pour gérer ce service.
+            You can now use Aura AI to manage this service.
           </p>
           <Button 
             className="w-full" 
             onClick={handleContinue}
             size="lg"
           >
-            Continuer
+            Continue
           </Button>
         </CardContent>
       </Card>

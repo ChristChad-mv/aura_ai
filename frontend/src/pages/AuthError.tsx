@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 const AuthError: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const errorMessage = searchParams.get('message') || 'Une erreur s\'est produite lors de l\'intégration du service';
+  const errorMessage = searchParams.get('message') || 'An error occurred during service integration';
   
   const handleReturn = () => {
     navigate('/marketplace');
@@ -20,7 +20,7 @@ const AuthError: React.FC = () => {
           <div className="flex justify-center mb-4">
             <AlertCircleIcon className="h-16 w-16 text-red-500" />
           </div>
-          <CardTitle className="text-2xl">Échec de l'intégration</CardTitle>
+          <CardTitle className="text-2xl">Integration Failed</CardTitle>
         </CardHeader>
         <CardContent>
           <CardDescription className="text-base mb-6">
@@ -31,7 +31,7 @@ const AuthError: React.FC = () => {
             onClick={handleReturn}
             size="lg"
           >
-            Retourner au Marketplace
+            Return to Marketplace
           </Button>
         </CardContent>
       </Card>
