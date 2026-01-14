@@ -1,10 +1,29 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import supabase from '../../supabaseClient';
-import { Database } from '../../database.types';
 
-type Session = Database['public']['Tables']['sessions']['Row'];
-type Message = Database['public']['Tables']['messages']['Row'];
+// Session type based on Supabase schema
+export interface Session {
+  id: string;
+  user_id: string;
+  name: string | null;
+  created_at: string;
+  updated_at: string;
+  session_data: Record<string, unknown> | null;
+  session_token: string;
+  is_active: boolean;
+}
+
+// Message type based on Supabase schema
+export interface Message {
+  id: string;
+  session_id: string;
+  user_id: string;
+  content: string;
+  role: 'user' | 'agent';
+  created_at: string;
+  is_streaming: boolean;
+}
 
 interface UseChatSessionsReturn {
   sessions: Session[];
