@@ -16,8 +16,15 @@ from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from google.genai import types
 
 # Import the agent from the correct location
-from app.aura_ai_agent.app.aura.agent import root_agent
-from app.core.config import settings
+import sys
+from pathlib import Path
+
+# Ajoute le dossier racine du projet au sys.path
+# pour permettre les imports absolus depuis d'autres dossiers comme 'aura_ai_agent'
+project_root = Path(__file__).resolve().parents[3]
+sys.path.append(str(project_root))
+
+from aura_ai_agent.aura.agent import root_agent
 
 # Load environment variables from .env
 load_dotenv(dotenv_path=Path(__file__).parent.parent / '.env')
