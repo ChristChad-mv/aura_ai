@@ -93,11 +93,12 @@ class ADKService:
 
         except WebSocketDisconnect:
             # Gérer la déconnexion normale du client
-            pass
+            print(f"WebSocket disconnected for user {user_id}")
         except Exception as e:
             # Gérer les erreurs inattendues
-            # print(f"Error in websocket handling for user {user_id}: {str(e)}")
-            pass
+            print(f"❌ Error in websocket handling for user {user_id}: {str(e)}")
+            import traceback
+            traceback.print_exc()
         finally:
             # Nettoyer les ressources
             if live_request_queue:
@@ -176,50 +177,56 @@ class ADKService:
             websocket (WebSocket): The WebSocket connection to the client
             live_events (AsyncIterable[Event]): Stream of events from the agent
         """
-        async for event in live_events:
-            if event is None:
-                continue
+        try:
+            async for event in live_events:
+                if event is None:
+                    continue
 
-            # Handle turn completion or interruption signals
-            if event.turn_complete or event.interrupted:
-                message = {
-                    "turn_complete": event.turn_complete,
-                    "interrupted": event.interrupted,
-                }
-                await websocket.send_text(json.dumps(message))
-                continue
-
-            # Extract the content part from the event
-            part = event.content and event.content.parts and event.content.parts[0]
-            if not part or not isinstance(part, types.Part):
-                continue
-
-            # Send streaming text content to client
-            # ADK sends separate text chunks - send them as-is like in the old project
-            if part.text and event.partial:
-                print(f"� Sending text chunk: '{part.text}'")
-                message = {
-                    "mime_type": "text/plain",
-                    "data": part.text,
-                    "role": "model",
-                }
-                await websocket.send_text(json.dumps(message))
-
-            # Send audio content as Base64 encoded JSON
-            is_audio = (
-                part.inline_data
-                and part.inline_data.mime_type
-                and part.inline_data.mime_type.startswith("audio/pcm")
-            )
-            if is_audio:
-                audio_data = part.inline_data and part.inline_data.data
-                if audio_data:
+                # Handle turn completion or interruption signals
+                if event.turn_complete or event.interrupted:
                     message = {
-                        "mime_type": "audio/pcm",
-                        "data": base64.b64encode(audio_data).decode("ascii"),
-                        "role": "model",
+                        "turn_complete": event.turn_complete,
+                        "interrupted": event.interrupted,
                     }
                     await websocket.send_text(json.dumps(message))
+                    continue
+
+                # Extract the content part from the event
+                part = event.content and event.content.parts and event.content.parts[0]
+                if not part or not isinstance(part, types.Part):
+                    continue
+
+                # Send streaming text content to client
+                # ADK sends separate text chunks - send them as-is like in the old project
+                if part.text and event.partial:
+                    print(f"📤 Sending text chunk: '{part.text}'")
+                    message = {
+                        "mime_type": "text/plain",
+                        "data": part.text,
+                        "role": "model",
+                    }
+                    print(f"FROM THE AGENTTT{message}")
+                    await websocket.send_text(json.dumps(message))
+
+                # Send audio content as Base64 encoded JSON
+                is_audio = (
+                    part.inline_data
+                    and part.inline_data.mime_type
+                    and part.inline_data.mime_type.startswith("audio/pcm")
+                )
+                if is_audio:
+                    audio_data = part.inline_data and part.inline_data.data
+                    if audio_data:
+                        message = {
+                            "mime_type": "audio/pcm",
+                            "data": base64.b64encode(audio_data).decode("ascii"),
+                            "role": "model",
+                        }
+                        await websocket.send_text(json.dumps(message))
+        except Exception as e:
+            print(f"❌ Error in agent_to_client_messaging: {e}")
+            import traceback
+            traceback.print_exc()
 
     async def client_to_agent_messaging(
         self, websocket: WebSocket, live_request_queue: LiveRequestQueue
@@ -257,6 +264,7 @@ class ADKService:
                         parts=[types.Part.from_text(text=data)]
                     )
                     live_request_queue.send_content(content=content)
+                    print(f"@@DATA... {data}")
                 
                 # Process audio messages (Base64 encoded)
                 elif mime_type == "audio/pcm":
@@ -289,18 +297,20 @@ class ADKService:
                         content = types.Content(role=role, parts=parts)
                         live_request_queue.send_content(content=content)
                         
-                        # print(f"File processed: {mime_type}, size: {len(file_data)} bytes")
+                        print(f"📤 File processed: {mime_type}, size: {len(file_data)} bytes")
                         
                     except Exception as e:
-                        # print(f"Error processing file: {e}")
-                        pass
+                        print(f"❌ Error processing file: {e}")
+                        import traceback
+                        traceback.print_exc()
 
                 elif mime_type:
-                    # print(f"Unknown MIME type: {mime_type}")
-                    pass
+                    print(f"⚠️ Unknown MIME type: {mime_type}")
                      
             except Exception as e:
-                # print(f"Error in client_to_agent_messaging: {e}")
+                print(f"❌ Error in client_to_agent_messaging: {e}")
+                import traceback
+                traceback.print_exc()
                 break
 
     async def get_session_history(self, session_id: str):
