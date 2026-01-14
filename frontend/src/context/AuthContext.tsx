@@ -4,33 +4,56 @@ import supabase from '../../supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 
+// AuthContext provides authentication state and actions for the app
+// All comments are now in English and code is cleaned up for readability
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
   signOut: () => Promise<void>;
-  }
+  updateSession: (accessToken: string, refreshToken: string) => Promise<void>;
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(false); // Commencer à false au lieu de true
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  // Update session after successful login
+  const updateSession = async (accessToken: string, refreshToken: string) => {
+    try {
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken
+      });
+      if (error) throw error;
+      if (data?.session) {
+        setUser(data.session.user);
+        setSession(data.session);
+      }
+    } catch (error) {
+      console.error('Error updating session:', error);
+      handleAuthError(error as Error);
+    }
+  };
+
   useEffect(() => {
     let isMounted = true;
-    
-    // Initialisation en arrière-plan sans bloquer l'UI
     const initAuth = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        
+        setLoading(true);
+        const { data } = await supabase.auth.getSession();
         if (isMounted) {
-          setSession(session);
-          setUser(session?.user ?? null);
+          setSession(data.session);
+          setUser(data.session?.user ?? null);
+          if (session?.user && window.location.pathname === '/login') {
+            navigate('/');
+          }
         }
       } catch (error) {
         console.error('Auth initialization error:', error);
@@ -38,26 +61,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSession(null);
           setUser(null);
         }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
-
-    // Lancer l'initialisation sans attendre
     initAuth();
-
-    // Écouter les changements d'authentification
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (isMounted) {
         setSession(session);
         setUser(session?.user ?? null);
       }
     });
-
     return () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [navigate]);
 
+  // Redirect to home if user is logged in and on login page
+  useEffect(() => {
+    if (user && window.location.pathname === '/login') {
+      navigate('/');
+    }
+  }, [user, navigate]);
+
+  // Handle authentication errors
   const handleAuthError = (error: Error) => {
     console.error('Auth error:', error);
     toast({
@@ -67,10 +97,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  // Sign out the user
   const signOut = async () => {
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      await fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        credentials: 'include'
+      });
+      setUser(null);
+      setSession(null);
       navigate('/login');
     } catch (error) {
       handleAuthError(error as Error);
@@ -82,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     session,
     loading,
     signOut,
+    updateSession
   };
 
   return (

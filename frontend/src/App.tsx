@@ -1,11 +1,12 @@
 import React from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthProvider } from '@/context/AuthContext';
 import { PrivateRoute } from '@/components/auth/PrivateRoute';
 import { Toaster } from '@/components/ui/toaster';
+import { useTokenRefresh } from "@/hooks/useTokenRefresh";
 import Index from "./pages/Index";
 import Landing from "./pages/Landing";
 import Marketplace from "./pages/Marketplace";
@@ -15,37 +16,48 @@ import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import NotFound from "./pages/NotFound";
+import OAuthCallback from "./pages/auth/OAuthCallback";
 
 const queryClient = new QueryClient();
 
+// Main app content with routing and authentication
+const AppContent = () => {
+  useTokenRefresh(); // Enables automatic token refresh
+
+  return (
+    <Routes>
+      {/* Public routes */}
+      <Route path="/landing" element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<SignUp />} />
+      <Route path="/auth/callback" element={<OAuthCallback />} />
+
+      {/* Protected routes */}
+      <Route path="/" element={
+        <PrivateRoute>
+          <AppLayout />
+        </PrivateRoute>
+      }>
+        <Route index element={<Index />} />
+        <Route path="marketplace" element={<Marketplace />} />
+        <Route path="integrations" element={<Integrations />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="settings" element={<Settings />} />
+      </Route>
+
+      {/* Catch-all route for 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+};
+
+// App entry point with providers
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <TooltipProvider>
         <AuthProvider>
-          <Routes>
-            {/* Public routes */}
-            <Route path="/landing" element={<Landing />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<SignUp />} />
-            <Route path="/auth/callback" element={<Login />} />
-            
-            {/* Protected routes */}
-            <Route path="/" element={
-              <PrivateRoute>
-                <AppLayout />
-              </PrivateRoute>
-            }>
-              <Route index element={<Index />} />
-              <Route path="marketplace" element={<Marketplace />} />
-              <Route path="integrations" element={<Integrations />} />
-              <Route path="profile" element={<Profile />} />
-              <Route path="settings" element={<Settings />} />
-            </Route>
-            
-            {/* Catch all route */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <AppContent />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>
