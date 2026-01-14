@@ -139,8 +139,8 @@ export const useIntegrations = () => {
         throw new Error('Non authentifié');
       }
       
-      const apiUrl = import.meta.env.VITE_API_URL || '';
-      const response = await fetch(`${apiUrl}/api/v1/integration/${integrationId}?state=${user.id}`, {
+      const { apiBaseUrl } = await import('@/lib/config');
+      const response = await fetch(`${apiBaseUrl}/api/v1/integration/${integrationId}?state=${user.id}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`,
